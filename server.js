@@ -8,17 +8,20 @@ const { Server } = require("socket.io");
 const QRCode = require("qrcode");
 
 const PORT = process.env.PORT || 3000;
-const DATA_DIR = path.join(__dirname, "data");
+const DATA_DIR = process.env.NEO_DATA_DIR || path.join(__dirname, "data");
 const SAVE_FILE = path.join(DATA_DIR, "pet-state.json");
+const BACKUP_FILE = path.join(DATA_DIR, "pet-state.bak.json");
 
 const app = express();
 app.use(express.static(path.join(__dirname, "public")));
 
-const hasCert = fs.existsSync("key.pem") && fs.existsSync("cert.pem");
+const KEY_FILE = path.join(__dirname, "key.pem");
+const CERT_FILE = path.join(__dirname, "cert.pem");
+const hasCert = fs.existsSync(KEY_FILE) && fs.existsSync(CERT_FILE);
 const protocol = hasCert ? "https" : "http";
 const server = hasCert
   ? https.createServer(
-      { key: fs.readFileSync("key.pem"), cert: fs.readFileSync("cert.pem") },
+      { key: fs.readFileSync(KEY_FILE), cert: fs.readFileSync(CERT_FILE) },
       app
     )
   : http.createServer(app);
@@ -63,7 +66,19 @@ const PING_MESSAGES = {
 
 // ---------- Helper & State ----------
 const clamp = (v, min = 0, max = 100) => Math.max(min, Math.min(max, v));
-const todayKey = () => new Date().toISOString().slice(0, 10);
+const pad2 = (n) => String(n).padStart(2, "0");
+// Tanggal lokal laptop (bukan UTC) agar misi berganti tepat tengah malam
+const todayKey = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+};
+
+// Pengali waktu simulasi. "normal" dirancang untuk seharian: Kenyang penuh habis dalam ±4,5 jam.
+const SPEED = {
+  demo: { mul: 10, callExpire: 45 },
+  normal: { mul: 0.1, callExpire: 300 },
+};
+const currentSpeed = () => SPEED[pet.speedMode] || SPEED.demo;
 
 function createEmptyCaregiverStat(slot) {
   return {
@@ -87,6 +102,10 @@ function createInitialMissions() {
   };
 }
 
+function createMissionRewards() {
+  return { feedBoth: false, playPass: false, comboTwice: false };
+}
+
 function createInitialCoop() {
   return {
     bond: 0,
@@ -102,6 +121,7 @@ function createInitialCoop() {
       2: createEmptyCaregiverStat(2),
     },
     missions: createInitialMissions(),
+    missionRewards: createMissionRewards(), // hadiah yang sudah diklaim hari ini
     dayKey: todayKey(),
   };
 }
@@ -148,6 +168,11 @@ function createInitialPet(name = "Chippy") {
 function mergeCoop(rawCoop) {
   const base = createInitialCoop();
   if (!rawCoop || typeof rawCoop !== "object") return base;
+  const rewards = createMissionRewards();
+  for (const key of Object.keys(rewards)) {
+    // Save lama belum punya missionRewards: misi yang sudah selesai dianggap sudah dihadiahi
+    rewards[key] = Boolean(rawCoop.missionRewards?.[key] ?? rawCoop.missions?.[key]?.done);
+  }
   return {
     ...base,
     ...rawCoop,
@@ -160,28 +185,49 @@ function mergeCoop(rawCoop) {
       playPass: { ...base.missions.playPass, ...(rawCoop.missions?.playPass || {}) },
       comboTwice: { ...base.missions.comboTwice, ...(rawCoop.missions?.comboTwice || {}) },
     },
+    missionRewards: rewards,
+  };
+}
+
+function readSave(file) {
+  const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (!parsed || !parsed.petId || !parsed.stats) throw new Error("isi save tidak lengkap");
+  const init = createInitialPet();
+  return {
+    ...init,
+    ...parsed,
+    coins: Number(parsed.coins) || 0,
+    highScores: { ...init.highScores, ...(parsed.highScores || {}) },
+    stats: { ...init.stats, ...parsed.stats },
+    coop: mergeCoop(parsed.coop),
+    logs: Array.isArray(parsed.logs) ? parsed.logs : init.logs,
   };
 }
 
 function loadPet() {
-  try {
-    if (fs.existsSync(SAVE_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(SAVE_FILE, "utf8"));
-      if (parsed && parsed.petId && parsed.stats) {
-        const init = createInitialPet();
-        return {
-          ...init,
-          ...parsed,
-          coins: Number(parsed.coins) || 0,
-          highScores: { ...init.highScores, ...(parsed.highScores || {}) },
-          stats: { ...init.stats, ...parsed.stats },
-          coop: mergeCoop(parsed.coop),
-          logs: Array.isArray(parsed.logs) ? parsed.logs : init.logs,
-        };
+  if (fs.existsSync(SAVE_FILE)) {
+    try {
+      return readSave(SAVE_FILE);
+    } catch (err) {
+      console.warn("Save utama tidak terbaca:", err.message);
+      // Sisihkan file rusak, jangan sampai tertimpa
+      const aside = path.join(DATA_DIR, `pet-state.rusak-${Date.now()}.json`);
+      try {
+        fs.renameSync(SAVE_FILE, aside);
+        console.warn("File rusak disimpan di:", aside);
+      } catch (e) {
+        console.warn("Gagal menyisihkan file rusak:", e.message);
       }
     }
-  } catch (err) {
-    console.warn("Gagal membaca save file, membuat telur baru:", err.message);
+  }
+  if (fs.existsSync(BACKUP_FILE)) {
+    try {
+      const restored = readSave(BACKUP_FILE);
+      console.warn("Progres dipulihkan dari cadangan.");
+      return restored;
+    } catch (err) {
+      console.warn("Cadangan juga tidak terbaca, membuat telur baru:", err.message);
+    }
   }
   return createInitialPet();
 }
@@ -193,7 +239,17 @@ let ticksSinceSave = 0;
 function savePet() {
   try {
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(SAVE_FILE, JSON.stringify(pet, null, 2), "utf8");
+    // Tulis ke file sementara lalu ganti nama, agar mati listrik tidak merusak save utama
+    const tmp = `${SAVE_FILE}.tmp`;
+    const fd = fs.openSync(tmp, "w");
+    try {
+      fs.writeFileSync(fd, JSON.stringify(pet, null, 2), "utf8");
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    if (fs.existsSync(SAVE_FILE)) fs.copyFileSync(SAVE_FILE, BACKUP_FILE);
+    fs.renameSync(tmp, SAVE_FILE);
     stateDirty = false;
   } catch (err) {
     console.warn("Gagal menyimpan progres:", err.message);
@@ -690,25 +746,34 @@ function handleMgPump(actor, intensity = 1) {
 // ---------- Mekanik Co-Parenting ----------
 function checkMissions(actor) {
   const m = pet.coop.missions;
+  const claimed = pet.coop.missionRewards;
   const rewards = [];
 
-  if (!m.feedBoth.done && m.feedBoth.slot1 && m.feedBoth.slot2) {
-    m.feedBoth.done = true;
+  // Hadiah tiap misi hanya sekali per hari, walau misinya di-reset lalu diulang
+  const finish = (key, label) => {
+    m[key].done = true;
+    if (claimed[key]) {
+      rewards.push(`Misi Selesai: ${label} (hadiah hari ini sudah diambil)`);
+      return false;
+    }
+    claimed[key] = true;
+    return true;
+  };
+
+  if (!m.feedBoth.done && m.feedBoth.slot1 && m.feedBoth.slot2 && finish("feedBoth", "Beri makan berdua!")) {
     pet.coop.bond += 15;
     pet.coins += 12;
     pet.stats.happiness = clamp(pet.stats.happiness + 10);
     pet.stats.discipline = clamp(pet.stats.discipline + 5);
     rewards.push("Misi Selesai: Beri makan berdua! (+15 Bond, +12 Koin)");
   }
-  if (!m.playPass.done && m.playPass.count >= m.playPass.target) {
-    m.playPass.done = true;
+  if (!m.playPass.done && m.playPass.count >= m.playPass.target && finish("playPass", "Operan bola 2x!")) {
     pet.coop.bond += 15;
     pet.coins += 12;
     pet.stats.happiness = clamp(pet.stats.happiness + 10);
     rewards.push("Misi Selesai: Operan bola 2x! (+15 Bond, +12 Koin)");
   }
-  if (!m.comboTwice.done && m.comboTwice.count >= m.comboTwice.target) {
-    m.comboTwice.done = true;
+  if (!m.comboTwice.done && m.comboTwice.count >= m.comboTwice.target && finish("comboTwice", "2x Kombo Kompak!")) {
     pet.coop.bond += 20;
     pet.coins += 18;
     pet.stats.happiness = clamp(pet.stats.happiness + 12);
@@ -867,6 +932,7 @@ setInterval(() => {
   if (pet.coop.dayKey !== today) {
     pet.coop.dayKey = today;
     pet.coop.missions = createInitialMissions();
+    pet.coop.missionRewards = createMissionRewards();
     pushLog("Hari baru! Misi harian bersama diperbarui.");
     stateDirty = true;
   }
@@ -874,7 +940,7 @@ setInterval(() => {
   // Jeda penurunan stat selama mini-game berlangsung agar adil
   if (mg.active) return;
 
-  const mul = pet.speedMode === "demo" ? 10 : 1;
+  const { mul, callExpire } = currentSpeed();
 
   if (pet.stage === "egg") {
     advanceEgg(0.28 * mul, "passive");
@@ -918,7 +984,7 @@ setInterval(() => {
       pet.callTimer -= mul;
       if (pet.callTimer <= 0) {
         pet.callActive = true;
-        pet.callExpire = 45;
+        pet.callExpire = callExpire;
         pushLog(`${pet.name} memanggil minta perhatian!`);
         emitEvent("call", { text: `${pet.name} memanggil!` });
       }
@@ -935,7 +1001,7 @@ setInterval(() => {
 
   if (!pet.isSick && (pet.stats.hunger <= 15 || pet.stats.cleanliness <= 15)) {
     pet.isSick = true;
-    pushLog(`🤒 ${pet.name} kurang sehat! Beri makan/obat.`);
+    pushLog(`🤒 ${pet.name} kurang sehat! Beri obat 💊.`);
     emitEvent("sick", { text: `${pet.name} sakit!` });
   }
 
@@ -1088,7 +1154,9 @@ function performAction(action, actor) {
     if (pet.isSick) {
       pet.isSick = false;
       pet.stats.happiness = clamp(pet.stats.happiness + 18);
-      pet.stats.cleanliness = clamp(pet.stats.cleanliness + 10);
+      // Obat memulihkan ke batas aman (di atas ambang sakit 15) agar tidak langsung kambuh
+      pet.stats.hunger = Math.max(30, pet.stats.hunger);
+      pet.stats.cleanliness = Math.max(30, clamp(pet.stats.cleanliness + 10));
       pet.stats.discipline = clamp(pet.stats.discipline + 6);
       pushLog(`memberi obat dan ${pet.name} sembuh!`, actor);
       notifyPartner(actor, "heal", `${actor.name} sudah mengobati ${pet.name}!`);
@@ -1198,6 +1266,7 @@ io.on("connection", (socket) => {
   });
 
   socket.on("dismissMgResult", () => {
+    if (!resolveActor(socket)) return;
     mg.lastResult = null;
     emitMgState();
   });
@@ -1428,15 +1497,20 @@ io.on("connection", (socket) => {
     emitState();
   });
 
+  // Pengaturan game: hanya dari layar laptop
+  const isHost = () => socket.rooms.has("hosts");
+
   socket.on("setSpeed", ({ speedMode } = {}) => {
+    if (!isHost()) return;
     if (speedMode !== "demo" && speedMode !== "normal") return;
     pet.speedMode = speedMode;
-    pushLog(speedMode === "demo" ? "Mode kecepatan: Demo Cepat (10x)" : "Mode kecepatan: Santai (1x)");
+    pushLog(speedMode === "demo" ? "Mode kecepatan: Demo Cepat" : "Mode kecepatan: Santai (harian)");
     savePet();
     emitState();
   });
 
   socket.on("renamePet", ({ name } = {}) => {
+    if (!isHost()) return;
     const clean = String(name || "").trim().slice(0, 14);
     if (!clean) return;
     pet.name = clean;
@@ -1446,6 +1520,7 @@ io.on("connection", (socket) => {
   });
 
   socket.on("resetMissions", () => {
+    if (!isHost()) return;
     pet.coop.missions = createInitialMissions();
     pushLog("Misi bersama di-reset untuk sesi baru!");
     savePet();
@@ -1453,9 +1528,16 @@ io.on("connection", (socket) => {
   });
 
   socket.on("resetPet", () => {
+    if (!isHost()) return;
     if (mg.active) stopMinigame(true);
-    const keepName = pet.name;
-    pet = createInitialPet(keepName);
+    // Koin, rekor, pengaturan, dan klaim hadiah harian milik keluarga, bukan milik satu telur
+    const prev = pet;
+    pet = createInitialPet(prev.name);
+    pet.coins = prev.coins;
+    pet.highScores = prev.highScores;
+    pet.speedMode = prev.speedMode;
+    pet.coop.dayKey = prev.coop.dayKey;
+    pet.coop.missionRewards = prev.coop.missionRewards;
     if (slots[1]) pet.coop.statsBySlot[1].name = slots[1].name;
     if (slots[2]) pet.coop.statsBySlot[2].name = slots[2].name;
     pushLog("Telur baru siap dirawat bersama!");

@@ -428,7 +428,7 @@
           <span class="chip coin" id="coinChip">🪙 0 Koin</span>
           <span class="chip"><span class="dot" id="topDot1"></span><span id="topName1">Slot 1</span></span>
           <span class="chip"><span class="dot" id="topDot2"></span><span id="topName2">Slot 2</span></span>
-          <button class="btn-sm" id="btnSpeed">⚡ Demo Cepat (10x)</button>
+          <button class="btn-sm" id="btnSpeed">⚡ Demo Cepat</button>
           <button class="btn-sm" id="btnSound">🔊 Suara</button>
           <button class="btn-sm" id="btnRename">✏️ Nama</button>
           <button class="btn-sm" id="btnReset">🔄 Telur Baru</button>
@@ -1086,7 +1086,7 @@
         ul.appendChild(li);
       });
 
-      $("btnSpeed").textContent = state.speedMode === "demo" ? "⚡ Demo Cepat (10x)" : "🐢 Santai (1x)";
+      $("btnSpeed").textContent = state.speedMode === "demo" ? "⚡ Demo Cepat" : "🐢 Santai (harian)";
       document.querySelectorAll(".btn-action").forEach((b) => {
         b.classList.toggle("active", b.dataset.act === state.activeMode);
       });
@@ -1408,7 +1408,7 @@
       if (next && next.trim()) socket.emit("renamePet", { name: next.trim() });
     });
     $("btnReset").addEventListener("click", () => {
-      if (confirm("Mulai ulang dengan telur baru?")) socket.emit("resetPet");
+      if (confirm("Mulai ulang dengan telur baru? Koin dan rekor tetap tersimpan.")) socket.emit("resetPet");
     });
 
     // Keyboard fallback untuk menguji mini-game di laptop
