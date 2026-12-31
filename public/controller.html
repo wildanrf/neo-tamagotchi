@@ -145,7 +145,7 @@
     }
 
     .shell-head {
-      width: 88%;
+      width: 68%;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -376,6 +376,7 @@
     }
     .launch-btn.catch { background: #ea580c; }
     .launch-btn.bubble { background: #0284c7; }
+    .launch-btn.daycare { background: #0f766e; padding: 10px 6px; }
 
     .ping-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
     .ping-btn {
@@ -521,6 +522,11 @@
     </div>
   </div>
 
+  <!-- Penitipan -->
+  <div class="sub-bar hidden" id="daycareBar">
+    <button class="launch-btn daycare" id="phoneDaycareBtn">🏠 Titipkan</button>
+  </div>
+
   <!-- Colek Pasangan -->
   <div class="sub-bar hidden" id="pingBar">
     <div class="sub-label">📣 COLEK PASANGAN</div>
@@ -651,7 +657,14 @@
       if (!pet) return;
       $("miniStat").textContent = `🪙${pet.coins || 0} 🍎${pet.stats.hunger} 😊${pet.stats.happiness} 🧼${pet.stats.cleanliness}`;
 
-      if (pet.stage === "egg") {
+      const inDaycare = Boolean(pet.daycare?.active);
+      $("phoneDaycareBtn").textContent = inDaycare ? `👋 Jemput ${pet.name}` : `🏠 Titipkan ${pet.name}`;
+
+      if (inDaycare) {
+        $("padEmoji").textContent = "🏠";
+        $("padTitle").textContent = `${pet.name} di Penitipan`;
+        $("padHint").textContent = "Semua stat dijeda. Tekan Jemput untuk bermain lagi.";
+      } else if (pet.stage === "egg") {
         $("padEmoji").textContent = "🥚";
         $("padTitle").textContent = `Telur ${pet.eggProgress}%`;
         $("padHint").textContent = "Ketuk / goyang HP berdua agar cepat menetas!";
@@ -689,6 +702,7 @@
       $("joinView").classList.remove("hidden");
       $("ctrlView").classList.add("hidden");
       $("mgBar").classList.add("hidden");
+      $("daycareBar").classList.add("hidden");
       $("pingBar").classList.add("hidden");
       $("sensorBar").classList.add("hidden");
     }
@@ -700,6 +714,7 @@
       $("joinView").classList.add("hidden");
       $("ctrlView").classList.remove("hidden");
       $("mgBar").classList.remove("hidden");
+      $("daycareBar").classList.remove("hidden");
       $("pingBar").classList.remove("hidden");
       $("sensorBar").classList.remove("hidden");
       updatePartnerUI();
@@ -799,7 +814,7 @@
         vibrate([45, 30, 80]);
       } else if (ev.type === "hatch" || ev.type === "evolve") {
         vibrate([80, 50, 120]);
-      } else if (ev.type === "notice") {
+      } else if (ev.type === "notice" || ev.type === "daycare") {
         showPartnerBanner(ev.text, "#f59e0b");
       }
     });
@@ -830,6 +845,11 @@
     $("phoneBubbleBtn").addEventListener("click", () => {
       vibrate(20);
       socket.emit("startMinigame", { type: "bubble" });
+    });
+
+    $("phoneDaycareBtn").addEventListener("click", () => {
+      vibrate(20);
+      socket.emit("setDaycare", { active: !pet?.daycare?.active });
     });
 
     // Mini-Game Catch Touch Buttons
@@ -904,6 +924,7 @@
     let startX = 0, startY = 0, lastX = 0, rubDist = 0, touching = false, lastStrokeEmit = 0;
 
     touchPad.addEventListener("pointerdown", (e) => {
+      if (pet?.daycare?.active) return;
       touching = true;
       startX = lastX = e.clientX;
       startY = e.clientY;

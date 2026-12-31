@@ -9,14 +9,17 @@
 * **Backend / Host Server:** Node.js + Express + Socket.io
 * **Koneksi Lokal:** QR Code otomatis (`qrcode`) menuju alamat IP Wi-Fi lokal
 * **Frontend:** HTML5, CSS3, JavaScript murni, dan grafis SVG vektor (tanpa CDN luar agar tetap ringan dan berjalan di jaringan lokal)
-* **Penyimpanan Progres:** File JSON lokal di `data/pet-state.json` (otomatis tersimpan berkala dan saat server ditutup)
+* **Penyimpanan Progres:** File JSON lokal di `data/pet-state.json` (otomatis tersimpan berkala dan saat server ditutup), dengan cadangan `pet-state.bak.json` yang dipakai otomatis bila save utama rusak
 
 ### Struktur Folder
 ```text
 neo-tamagotchi/
 ├── server.js                  # Server utama, simulasi kehidupan, Co-Parenting, & Mini-Game
 ├── data/
-│   └── pet-state.json         # File penyimpanan progres otomatis
+│   ├── pet-state.json         # File penyimpanan progres otomatis (tidak masuk git)
+│   └── pet-state.bak.json     # Cadangan save sebelumnya
+├── test/
+│   └── server.test.js         # Test otomatis (npm test)
 └── public/
     ├── index.html             # Layar Utama (Kamar Chippy, Dashboard Co-Parenting, Mini-Game)
     └── controller.html        # Layar Pocket Controller di HP (Sentuh + Sensor Gerak)
@@ -28,13 +31,13 @@ neo-tamagotchi/
 
 1. **Instalasi dependency:**
    ```bash
-   npm init -y
-   npm install express socket.io qrcode
+   npm install
    ```
 2. **Jalankan server di laptop:**
    ```bash
-   node server.js
+   npm start
    ```
+   Tutup dengan `Ctrl+C` agar progres terakhir tersimpan. Jalankan `npm test` untuk menguji server; test memakai folder data sementara, jadi save asli aman.
 3. **Buka game:**
    * **Layar Utama (Laptop):** `http://localhost:3000`
    * **Controller (HP di Wi-Fi yang sama):** Scan **QR Code** yang tampil di layar laptop, atau buka `http://<IP-WiFi-Laptop>:3000/controller.html`.
@@ -53,7 +56,9 @@ Fokus membangun fondasi simulasi *virtual pet* dan interaksi *dual-screen*.
 * **Siklus Hidup & Evolusi:** `Telur` → `Bayi` → `Remaja` → `Dewasa` (bercabang menjadi **Chippy Bersayap** jika *Care Score* $\ge 60\%$, atau **Chippy Santai** jika $< 60\%$).
 * **5 Statistik Utama:** Kenyang (*Hunger*), Bahagia (*Happiness*), Bersih (*Cleanliness*), Energi (*Energy*), dan Disiplin (*Discipline*).
 * **Mekanik Perawatan:** Memberi makan, membersihkan kotoran (maks. 3), main bola pantul, mengobati saat sakit, menjawab panggilan perhatian, serta mode tidur siang/malam.
-* **Mode Kecepatan:** **Demo Cepat (10x)** untuk pengujian evolusi dalam hitungan menit, dan **Santai (1x)** untuk pemakaian harian.
+* **Mode Kecepatan:** **Demo Cepat** untuk pengujian evolusi dalam hitungan menit, dan **Santai (harian)** yang 100x lebih lambat: Kenyang penuh habis dalam ±4,5 jam dan Chippy dewasa ±5 jam setelah menetas.
+* **Obat:** Menyembuhkan sakit sekaligus menaikkan Kenyang dan Bersih ke minimal 30 agar tidak langsung kambuh.
+* **Telur Baru:** Mengulang dari telur, tetapi Koin, Rekor, dan pengaturan tetap tersimpan. Reset, ganti nama, dan ganti kecepatan hanya bisa dari layar laptop.
 * **Kontrol HP:** 5 ikon menu atas, area sentuh (*ketuk, usap, swipe atas*), 3 tombol fisik virtual (`A` Pilih, `B` OK, `C` Batal), serta dukungan sensor gerak (goyang, miring, timang).
 
 ### Tahap 2 — Mode Co-Parenting (2 HP Merawat 1 Chippy)
@@ -65,7 +70,7 @@ Mengembangkan server agar dua HP bisa merawat satu peliharaan secara kolaboratif
   * **Peluk Bareng:** Keduanya mengelus layar HP dalam $\le 3$ detik.
   * **Operan Bola Kompak:** Keduanya melempar bola bergantian dalam $\le 5$ detik.
   * **Colek Pasangan (*Ping*):** Tombol pesan cepat (*Makan?*, *Bersih!*, *Main yuk*, *Tidurin*) yang memunculkan balon pesan di layar laptop dan getaran di HP pasangan.
-* **Dashboard Co-Parenting:** Menampilkan Level **Bond**, porsi kontribusi aksi, log aktivitas berwarna, dan 3 **Misi Bersama** harian.
+* **Dashboard Co-Parenting:** Menampilkan Level **Bond**, porsi kontribusi aksi, log aktivitas berwarna, dan 3 **Misi Bersama** harian (berganti tengah malam waktu laptop; hadiah tiap misi sekali per hari walau misi di-reset).
 * **Blended Tilt:** Jika kedua HP memiringkan perangkat bersamaan, server mengambil rata-rata lembut agar gerakan Chippy tetap stabil.
 
 ### Tahap 3 — Mini-Game Motion & Sistem Koin
@@ -80,11 +85,11 @@ Menambahkan aktivitas singkat berhadiah **Koin (`🪙`)** dan **Rekor Terbaik** 
 
 ### Tahap 4 — Mode Penitipan (*Daycare*) & `lastSavedAt`
 Menambahkan perlindungan agar pemakaian harian di laptop lebih aman dan bebas stres.
-* **Penitipan Manual:** Tombol `🏠 Titipkan` / `👋 Jemput` di laptop maupun HP untuk menjeda penurunan stat kapan saja.
+* **Penitipan Manual:** Tombol `🏠 Titipkan` / `👋 Jemput` di laptop maupun HP untuk menjeda seluruh simulasi (stat, umur, kotoran, panggilan) kapan saja. Selama dititipkan, aksi perawatan dan mini-game dinonaktifkan. Hanya keluar bila dijemput, termasuk setelah server dimulai ulang.
 * **Auto-Idle (5 Menit):** Jika tidak ada layar laptop maupun HP yang terhubung selama 5 menit, Chippy otomatis masuk Penitipan dan keluar lagi saat layar dibuka.
-* **Pemulihan Saat Laptop Mati (`lastSavedAt`):** Menyimpan *timestamp* terakhir saat server ditutup (`SIGINT`/`SIGTERM`). Tersedia dua kebijakan saat laptop kembali menyala setelah $\ge 2$ menit:
+* **Pemulihan Saat Laptop Mati (`lastSavedAt`):** Menyimpan *timestamp* terakhir saat server ditutup (`SIGINT`/`SIGTERM`/`SIGHUP`) maupun saat simpan berkala. Tersedia dua kebijakan saat laptop kembali menyala setelah $\ge 2$ menit:
   * **Penitipan Aman (Default):** Stat Chippy utuh 100%.
-  * **Simulasi Ringan:** Stat turun perlahan dengan batas aman minimal $35\%$ dan tidak jatuh sakit.
+  * **Simulasi Ringan:** Stat turun perlahan (per jam: Kenyang 5, Bahagia 4, Bersih 4, Energi 2) dengan batas aman minimal $35\%$ dan tidak jatuh sakit. Jika Chippy sudah dititipkan sebelum laptop mati, stat tetap utuh.
 
 ---
 

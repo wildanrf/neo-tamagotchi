@@ -78,6 +78,11 @@ const SPEED = {
   demo: { mul: 10, callExpire: 45 },
   normal: { mul: 0.1, callExpire: 300 },
 };
+// Mode Penitipan
+const IDLE_DAYCARE_MS = Number(process.env.NEO_IDLE_MS) || 5 * 60 * 1000;
+const OFFLINE_MIN_MS = 2 * 60 * 1000;
+const OFFLINE_FLOOR = 35;
+const OFFLINE_DROP_PER_HOUR = { hunger: 5, happiness: 4, cleanliness: 4, energy: 2 };
 const currentSpeed = () => SPEED[pet.speedMode] || SPEED.demo;
 
 function createEmptyCaregiverStat(slot) {
@@ -158,6 +163,9 @@ function createInitialPet(name = "Chippy") {
     poopTimer: 160,
     activeMode: "idle",
     speedMode: "demo",
+    daycare: { active: false, reason: null, since: 0 }, // reason: 'manual' | 'idle'
+    offlinePolicy: "safe", // 'safe' = stat utuh, 'light' = turun perlahan saat laptop mati
+    lastSavedAt: 0,
     coop: createInitialCoop(),
     logs: [
       { ts: Date.now(), text: "Telur baru tiba di kamar!", actorSlot: 0, actorName: "Sistem", actorColor: "#14b8a6" },
@@ -199,6 +207,9 @@ function readSave(file) {
     coins: Number(parsed.coins) || 0,
     highScores: { ...init.highScores, ...(parsed.highScores || {}) },
     stats: { ...init.stats, ...parsed.stats },
+    daycare: { ...init.daycare, ...(parsed.daycare || {}) },
+    offlinePolicy: parsed.offlinePolicy === "light" ? "light" : "safe",
+    lastSavedAt: Number(parsed.lastSavedAt) || 0,
     coop: mergeCoop(parsed.coop),
     logs: Array.isArray(parsed.logs) ? parsed.logs : init.logs,
   };
@@ -239,6 +250,7 @@ let ticksSinceSave = 0;
 function savePet() {
   try {
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    pet.lastSavedAt = Date.now();
     // Tulis ke file sementara lalu ganti nama, agar mati listrik tidak merusak save utama
     const tmp = `${SAVE_FILE}.tmp`;
     const fd = fs.openSync(tmp, "w");
@@ -266,6 +278,84 @@ function pushLog(text, actor = null) {
   };
   pet.logs = [entry, ...(pet.logs || [])].slice(0, 8);
   stateDirty = true;
+}
+
+// ---------- Mode Penitipan (Daycare) ----------
+let idleSince = Date.now(); // kapan layar terakhir terputus; null = ada layar terhubung
+let welcomeText = null; // pesan sambutan untuk layar laptop pertama yang dibuka
+
+function formatDuration(ms) {
+  const min = Math.max(1, Math.round(ms / 60000));
+  if (min < 60) return `${min} menit`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return min % 60 ? `${h} jam ${min % 60} menit` : `${h} jam`;
+  return h % 24 ? `${Math.floor(h / 24)} hari ${h % 24} jam` : `${Math.floor(h / 24)} hari`;
+}
+
+function applyOfflineTime() {
+  const away = pet.lastSavedAt ? Date.now() - pet.lastSavedAt : 0;
+  if (away < OFFLINE_MIN_MS) return;
+  const duration = formatDuration(away);
+
+  // Sudah dititipkan sebelum laptop mati: tetap aman apa pun kebijakannya
+  if (pet.offlinePolicy === "light" && !pet.daycare.active && pet.stage !== "egg") {
+    const hours = away / 3600000;
+    for (const [key, rate] of Object.entries(OFFLINE_DROP_PER_HOUR)) {
+      const v = pet.stats[key];
+      if (v > OFFLINE_FLOOR) pet.stats[key] = Math.max(OFFLINE_FLOOR, v - rate * hours);
+    }
+    welcomeText = `Laptop mati ${duration}. ${pet.name} sedikit lapar dan kangen!`;
+  } else {
+    welcomeText = `Laptop mati ${duration}. ${pet.name} aman di Penitipan!`;
+  }
+  pushLog(`🏠 ${welcomeText}`);
+}
+applyOfflineTime();
+
+function setDaycare(active, reason, actor = null) {
+  if (pet.daycare.active === active) return;
+  const stayed = active ? 0 : Date.now() - pet.daycare.since;
+  pet.daycare = active
+    ? { active: true, reason, since: Date.now() }
+    : { active: false, reason: null, since: 0 };
+
+  let text;
+  if (active) {
+    text = reason === "idle"
+      ? `${pet.name} masuk Penitipan otomatis karena tidak ada layar terbuka.`
+      : `${pet.name} dititipkan. Semua stat dijeda.`;
+  } else {
+    pet.activeMode = pet.isSleeping ? "sleep" : "idle";
+    text = `${pet.name} pulang setelah ${formatDuration(stayed)} di Penitipan!`;
+  }
+  pushLog(`${active ? "🏠" : "👋"} ${text}`, actor);
+  emitEvent("daycare", { active, text });
+  notifyPartner(actor, "daycare", `${actor?.name}: ${text}`);
+  savePet();
+  emitState();
+}
+
+// Dipakai di awal setiap interaksi; true berarti aksi harus dibatalkan
+function blockedByDaycare(socket) {
+  if (!pet.daycare.active) return false;
+  if (allowAction(socket.id, "daycareNotice", 1500)) {
+    socket.emit("petEvent", { type: "notice", text: `${pet.name} sedang di Penitipan. Tekan Jemput dulu.` });
+  }
+  return true;
+}
+
+function onScreenConnected() {
+  idleSince = null;
+  if (pet.daycare.active && pet.daycare.reason === "idle") setDaycare(false);
+}
+
+function checkIdleDaycare() {
+  if (io.of("/").sockets.size > 0) {
+    idleSince = null;
+    return;
+  }
+  if (idleSince === null) idleSince = Date.now();
+  if (!pet.daycare.active && Date.now() - idleSince >= IDLE_DAYCARE_MS) setDaycare(true, "idle");
 }
 
 function publicSlots() {
@@ -306,6 +396,8 @@ function publicPetState() {
     callActive: pet.callActive,
     activeMode: pet.activeMode,
     speedMode: pet.speedMode,
+    daycare: pet.daycare,
+    offlinePolicy: pet.offlinePolicy,
     coop: {
       bond,
       bondLevel: Math.floor(bond / 100) + 1,
@@ -940,6 +1032,13 @@ setInterval(() => {
   // Jeda penurunan stat selama mini-game berlangsung agar adil
   if (mg.active) return;
 
+  checkIdleDaycare();
+  if (pet.daycare.active) {
+    if (stateDirty) savePet();
+    emitState();
+    return;
+  }
+
   const { mul, callExpire } = currentSpeed();
 
   if (pet.stage === "egg") {
@@ -1173,6 +1272,7 @@ function performAction(action, actor) {
 
 // ---------- Socket.io ----------
 io.on("connection", (socket) => {
+  onScreenConnected();
   socket.emit("petState", publicPetState());
   socket.emit("slotsUpdate", publicSlots());
   socket.emit("mgState", publicMgState());
@@ -1182,6 +1282,10 @@ io.on("connection", (socket) => {
     socket.emit("petState", publicPetState());
     socket.emit("slotsUpdate", publicSlots());
     socket.emit("mgState", publicMgState());
+    if (welcomeText) {
+      socket.emit("petEvent", { type: "notice", text: welcomeText });
+      welcomeText = null;
+    }
   });
 
   socket.on("registerController", () => {
@@ -1257,6 +1361,7 @@ io.on("connection", (socket) => {
     const actor = resolveActor(socket);
     if (!actor) return;
     if (!allowAction(socket.id, "startMg", 400)) return;
+    if (blockedByDaycare(socket)) return;
     startMinigame(type, actor);
   });
 
@@ -1302,6 +1407,7 @@ io.on("connection", (socket) => {
     if (!allowAction(socket.id, "act", 180)) return;
     const allowed = new Set(["feed", "clean", "play", "heal", "sleep", "cancel"]);
     if (!allowed.has(action)) return;
+    if (blockedByDaycare(socket)) return;
     performAction(action, actor);
   });
 
@@ -1310,6 +1416,7 @@ io.on("connection", (socket) => {
     const actor = resolveActor(socket);
     if (!actor) return;
     if (!allowAction(socket.id, "stroke", 210)) return;
+    if (blockedByDaycare(socket)) return;
 
     if (pet.stage === "egg") {
       advanceEgg(8, "touch", actor);
@@ -1359,6 +1466,7 @@ io.on("connection", (socket) => {
     const actor = resolveActor(socket);
     if (!actor || pet.stage === "egg" || pet.isSleeping) return;
     if (!allowAction(socket.id, "throw", 300)) return;
+    if (blockedByDaycare(socket)) return;
     const p = clamp(Number(power) || 1, 0.6, 1.8);
     pet.activeMode = "play";
     pet.stats.happiness = clamp(pet.stats.happiness + 6);
@@ -1372,7 +1480,7 @@ io.on("connection", (socket) => {
   });
 
   socket.on("ballCatch", () => {
-    if (mg.active || !socket.rooms.has("hosts")) return;
+    if (mg.active || pet.daycare.active || !socket.rooms.has("hosts")) return;
     if (!allowAction(socket.id, "catch", 1200)) return;
     pet.stats.happiness = clamp(pet.stats.happiness + 5);
     pet.stats.discipline = clamp(pet.stats.discipline + 2);
@@ -1397,6 +1505,7 @@ io.on("connection", (socket) => {
     }
 
     if (!allowAction(socket.id, "shake", 260)) return;
+    if (blockedByDaycare(socket)) return;
 
     if (pet.stage === "egg") {
       advanceEgg(14 * force, "shake", actor);
@@ -1454,6 +1563,7 @@ io.on("connection", (socket) => {
     const actor = findSlotBySocket(socket.id);
     if (!actor) return;
     if (!allowAction(socket.id, "cradle", 550)) return;
+    if (blockedByDaycare(socket)) return;
     if (pet.stage === "egg") {
       advanceEgg(10, "shake", actor);
       recordCaregiverActivity(actor, "strokes", { triggerCombo: false });
@@ -1497,8 +1607,26 @@ io.on("connection", (socket) => {
     emitState();
   });
 
+  socket.on("setDaycare", ({ active } = {}) => {
+    const actor = resolveActor(socket);
+    if (!actor || typeof active !== "boolean") return;
+    if (!allowAction(socket.id, "daycare", 500)) return;
+    if (mg.active) {
+      socket.emit("petEvent", { type: "notice", text: "Selesaikan mini-game dulu, ya!" });
+      return;
+    }
+    setDaycare(active, "manual", actor);
+  });
+
   // Pengaturan game: hanya dari layar laptop
   const isHost = () => socket.rooms.has("hosts");
+
+  socket.on("setOfflinePolicy", ({ policy } = {}) => {
+    if (!isHost() || (policy !== "safe" && policy !== "light")) return;
+    pet.offlinePolicy = policy;
+    savePet();
+    emitState();
+  });
 
   socket.on("setSpeed", ({ speedMode } = {}) => {
     if (!isHost()) return;
@@ -1536,6 +1664,7 @@ io.on("connection", (socket) => {
     pet.coins = prev.coins;
     pet.highScores = prev.highScores;
     pet.speedMode = prev.speedMode;
+    pet.offlinePolicy = prev.offlinePolicy;
     pet.coop.dayKey = prev.coop.dayKey;
     pet.coop.missionRewards = prev.coop.missionRewards;
     if (slots[1]) pet.coop.statsBySlot[1].name = slots[1].name;
@@ -1560,8 +1689,19 @@ io.on("connection", (socket) => {
   });
 });
 
+// Simpan progres saat server ditutup (Ctrl+C, terminal ditutup, atau dihentikan sistem)
+let closing = false;
+function shutdown() {
+  if (closing) return;
+  closing = true;
+  savePet();
+  console.log(`Progres ${pet.name} tersimpan. Sampai jumpa!`);
+  process.exit(0);
+}
+["SIGINT", "SIGTERM", "SIGHUP"].forEach((sig) => process.on(sig, shutdown));
+
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`\n=== Neo Tamagotchi Tahap 3 (Mini-Game Motion) ===`);
+  console.log(`\n=== Neo Tamagotchi Tahap 4 (Mode Penitipan) ===`);
   console.log(`Layar Kamar (Host) : ${protocol}://localhost:${PORT}`);
   console.log(`Controller HP      : ${protocol}://${localIp}:${PORT}/controller.html`);
   if (!hasCert) {
