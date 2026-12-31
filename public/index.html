@@ -485,6 +485,7 @@
       });
     }
 
+    let resultShownAt = 0;
     function renderMinigameUI() {
       const hud = $("mgHud");
       const resModal = $("mgResult");
@@ -501,7 +502,7 @@
         $("mgCountNum").textContent = mgState.countdown;
         $("mgCountText").textContent = mgState.type === "catch"
           ? "Tangkap 🍎 🍓 ⭐, hindari 💩"
-          : "Goyang HP atau ketuk cepat!";
+          : "Goyang HP, klik gelembung, atau tekan Spasi cepat-cepat!";
         if (mgState.type === "catch") {
           $("mgScorePill").textContent = `⭐ ${mgState.score}${mgState.streak >= 3 ? `  🔥${mgState.streak}` : ""}`;
           $("mgBoostPill").style.display = "none";
@@ -535,6 +536,7 @@
           addChip(`🪙 +${r.coins}`);
           if (r.bond > 0) addChip(`💕 +${r.bond}`, "bond");
           if (r.isNewRecord) addChip("🏆 Rekor Baru!", "rec");
+          if (!resModal.classList.contains("show")) resultShownAt = performance.now();
           resModal.classList.add("show");
         } else {
           resModal.classList.remove("show");
@@ -942,20 +944,30 @@
     });
 
     // ---------- UI & Keyboard Controls ----------
-    $("btnStartCatch").addEventListener("click", () => {
+    // Tombol dilepas dari fokus agar Spasi saat bermain tidak menekannya lagi
+    $("btnStartCatch").addEventListener("click", (e) => {
+      e.currentTarget.blur();
       ensureAudio();
       socket.emit("startMinigame", { type: "catch" });
     });
-    $("btnStartBubble").addEventListener("click", () => {
+    $("btnStartBubble").addEventListener("click", (e) => {
+      e.currentTarget.blur();
       ensureAudio();
       socket.emit("startMinigame", { type: "bubble" });
     });
     $("btnStopMg").addEventListener("click", () => socket.emit("stopMinigame"));
-    $("btnReplayMg").addEventListener("click", () => {
+    // Klik cepat dari permainan jangan sampai langsung menekan tombol hasil
+    const resultLocked = () => performance.now() - resultShownAt < 900;
+    $("btnReplayMg").addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      if (resultLocked()) return;
       ensureAudio();
       socket.emit("startMinigame", { type: lastMgType });
     });
-    $("btnCloseRes").addEventListener("click", () => socket.emit("dismissMgResult"));
+    $("btnCloseRes").addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      if (!resultLocked()) socket.emit("dismissMgResult");
+    });
 
     // ---------- Layar Penuh ----------
     async function toggleFullscreen() {
@@ -1064,7 +1076,7 @@
       if (e.detail === 0 && confirm("Mulai dari telur baru?")) resetPet();
     });
 
-    // Keyboard fallback untuk menguji mini-game di laptop
+    // Mini-game bisa dimainkan langsung dari keyboard laptop
     let keyL = false;
     let keyR = false;
     let lastDirSent = 0;
@@ -1079,8 +1091,9 @@
       if (!mgState.active) return;
       if (e.code === "ArrowLeft" || e.code === "KeyA") { keyL = true; syncHostDir(); }
       else if (e.code === "ArrowRight" || e.code === "KeyD") { keyR = true; syncHostDir(); }
-      else if (e.code === "Space" && !e.repeat) {
+      else if (e.code === "Space") {
         e.preventDefault();
+        if (e.repeat) return;
         ensureAudio();
         if (mgState.type === "catch") socket.emit("mgDash");
         else if (mgState.type === "bubble") socket.emit("mgPump", { intensity: 1.0 });
@@ -1094,7 +1107,13 @@
     let hostDragging = false;
     let lastStroke = 0;
     $("roomSvg").addEventListener("pointerdown", () => {
-      if (mgState.active) return;
+      if (mgState.active) {
+        if (mgState.type === "bubble") {
+          ensureAudio();
+          socket.emit("mgPump", { intensity: 1.0 });
+        }
+        return;
+      }
       ensureAudio();
       hostDragging = true;
       socket.emit("petStroke");

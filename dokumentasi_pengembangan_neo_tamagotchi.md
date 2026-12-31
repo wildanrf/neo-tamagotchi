@@ -90,6 +90,7 @@ Menambahkan aktivitas singkat berhadiah **Koin (`🪙`)** dan **Rekor Terbaik** 
   * Gerakkan Chippy ke kiri/kanan dan gunakan **Dash** untuk lari 65% lebih cepat dengan jangkauan tangkap lebih lebar selama ±0,5 detik (isi ulang 1,4 detik).
 * **Mini-Game 2: 🫧 Gelembung Raksasa (15 detik)**
   * Pompa gelembung sabun di tengah kamar hingga mencapai $100\%$ sebelum mengempis dan waktu habis.
+  * Bisa dimainkan tanpa HP: klik gelembung atau tekan `Spasi` cepat-cepat di laptop. Tombol hasil terkunci 0,9 detik agar tidak ikut terklik.
   * Bergantian memompa dengan pasangan dalam $\le 1.2$ detik mengaktifkan **Kompak x1.4**.
 * **Hasil & Keluar dari HP:** Saat bermain ada tombol **Keluar**; setelah selesai muncul **Main Lagi** (atau `B`) dan **Tutup** (atau `C`), sama seperti di laptop.
 * **Layar Penuh:** Tombol `⛶ Layar Penuh` atau tombol `F` di laptop membesarkan kamar, dengan tombol perawatan di bawah serta koin, mini-game, dan Toko di kanan atas.
@@ -136,7 +137,7 @@ Dirancang agar anak yang belum lancar membaca tetap tahu harus menekan apa.
 | **Normal (Sadar)** | Usap (elus), tombol perawatan, usap ke atas (lempar bola) | Miringkan HP (jalan), Goyang (aksi aktif) | Klik tombol perawatan, klik Chippy (elus) |
 | **Tidur** | Usap pelan di layar | Ayun pelan kiri-kanan (*menimang*) | Klik `☀️ Bangun` |
 | **🍎 Tangkap Camilan** | Tahan `◀ KIRI` / `▶ KANAN` + tap `⚡ DASH` | Miringkan HP + Goyang untuk *Dash* | `A`/`D` (atau Panah) + `Spasi` |
-| **🫧 Gelembung Raksasa** | Ketuk cepat tombol besar `🫧` | Goyang HP secepatnya | Tekan cepat `Spasi` |
+| **🫧 Gelembung Raksasa** | Ketuk cepat tombol besar `🫧` | Goyang HP secepatnya | Klik cepat gelembung/kamar, atau tekan cepat `Spasi` |
 
 Tombol `F` di laptop membuka dan menutup layar penuh.
 
