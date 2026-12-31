@@ -420,6 +420,21 @@
       line-height: 1.35;
       display: none;
     }
+    .secure-help {
+      width: 100%;
+      max-width: 360px;
+      background: #1e293b;
+      border: 2px solid #22c55e;
+      border-radius: 16px;
+      padding: 14px;
+      font-size: 0.84rem;
+      line-height: 1.45;
+    }
+    .secure-help h2 { font-size: 0.98rem; margin-bottom: 6px; }
+    .secure-help ul { margin: 8px 0 12px 18px; }
+    .secure-help li { margin-bottom: 4px; }
+    .secure-help .row { display: flex; gap: 8px; }
+    .secure-help .tool-btn { flex: 1; padding: 12px 8px; }
   </style>
   <link rel="stylesheet" href="/shop.css" />
 </head>
@@ -549,6 +564,18 @@
     <button class="tool-btn secondary" id="btnLeave">Ganti Slot</button>
   </div>
   <div class="tool-msg" id="sensorMsg"></div>
+  <div class="secure-help hidden" id="secureHelp">
+    <h2>Buka versi sensor</h2>
+    <p>Browser hanya mengizinkan sensor gerak di alamat https. Karena sertifikatnya dibuat oleh laptop kalian sendiri, HP akan menampilkan peringatan satu kali:</p>
+    <ul>
+      <li><strong>Android:</strong> Lanjutan, lalu Lanjutkan ke situs.</li>
+      <li><strong>iPhone:</strong> Tampilkan Detail, lalu kunjungi situs web ini.</li>
+    </ul>
+    <div class="row">
+      <button class="tool-btn" id="btnGoSecure">Lanjut</button>
+      <button class="tool-btn secondary" id="btnCancelSecure">Nanti saja</button>
+    </div>
+  </div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/shop.js"></script>
@@ -574,6 +601,14 @@
       Object.assign(profile, patch);
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(profile)); } catch {}
     }
+    // Pindah dari http ke https mengganti localStorage, jadi nama dan slot dititipkan lewat alamat
+    if (location.hash.startsWith("#p=")) {
+      try {
+        const { clientId, name, slot } = JSON.parse(decodeURIComponent(location.hash.slice(3)));
+        saveProfile({ clientId: String(clientId).slice(0, 64), name: String(name || "").slice(0, 14), slot: Number(slot) || null });
+      } catch {}
+      history.replaceState(null, "", location.pathname);
+    }
     if (profile.name) $("nameInput").value = profile.name;
 
     const actions = ["feed", "clean", "play", "heal", "sleep"];
@@ -583,6 +618,9 @@
     let mySlot = null;
     let slotsState = { 1: null, 2: null };
     let sensorActive = false;
+    let sensorLive = false; // true setelah data gerak pertama benar-benar diterima
+    let securePort = null;
+    fetch("/api/info").then((r) => r.json()).then((info) => { securePort = info.securePort || null; }).catch(() => {});
 
     let gammaZero = 0;
     let betaZero = 0;
@@ -988,6 +1026,18 @@
     });
 
     // ---------- Motion Sensors ----------
+    function updateSensorLabels() {
+      $("btnMgPump").textContent = sensorLive ? "🫧 GOYANG HP!" : "🫧 TAP CEPAT!";
+      $("btnMgDash").textContent = sensorLive ? "⚡ DASH! (atau Goyang HP)" : "⚡ DASH!";
+      $("phoneBubbleBtn").textContent = sensorLive ? "🫧 Gelembung (Goyang)" : "🫧 Gelembung (Tap)";
+      $("phoneCatchBtn").textContent = sensorLive ? "🍎 Tangkap (Miring)" : "🍎 Tangkap (Tombol)";
+      if (sensorLive) {
+        $("btnSensor").textContent = "✅ Sensor Aktif";
+        $("sensorMsg").style.display = "none";
+      }
+    }
+    updateSensorLabels();
+
     function handleMotion(event) {
       let linG = 0;
       const a = event.acceleration;
@@ -998,6 +1048,11 @@
         linG = Math.abs(Math.hypot(ag.x, ag.y, ag.z) / 9.81 - 1.0);
       } else {
         return;
+      }
+
+      if (!sensorLive) {
+        sensorLive = true;
+        updateSensorLabels();
       }
 
       const now = performance.now();
@@ -1046,14 +1101,24 @@
       }
     }
 
+    // Browser yang meminta izin (iPhone, Chrome baru) hanya mengizinkannya dari ketukan tombol,
+    // jadi tombol gabung dan mulai mini-game ikut mencoba menyalakan sensor.
+    function autoEnableSensors() {
+      if (window.isSecureContext && window.DeviceMotionEvent && !sensorActive) enableSensors();
+    }
+
     async function enableSensors() {
       const msgEl = $("sensorMsg");
       msgEl.style.display = "none";
 
       if (!window.isSecureContext) {
-        msgEl.textContent =
-          "Mode HTTP terdeteksi: sensor gerak diblokir browser. Kamu tetap bisa main kedua mini-game memakai tombol sentuh di layar HP, atau aktifkan HTTPS (cloudflared / ngrok / mkcert) untuk sensor penuh.";
-        msgEl.style.display = "block";
+        if (securePort) {
+          $("secureHelp").classList.remove("hidden");
+          $("secureHelp").scrollIntoView({ block: "center" });
+        } else {
+          msgEl.textContent = "Alamat aman untuk sensor belum tersedia. Mulai ulang server di laptop, lalu muat ulang halaman ini.";
+          msgEl.style.display = "block";
+        }
         return;
       }
 
@@ -1072,9 +1137,17 @@
           window.addEventListener("deviceorientation", handleOrientation);
           sensorActive = true;
         }
-        $("btnSensor").textContent = "✅ Sensor Aktif";
+        $("btnSensor").textContent = "Mendeteksi sensor...";
         $("btnSensor").disabled = true;
         $("btnCal").style.display = "inline-block";
+        updateSensorLabels();
+        setTimeout(() => {
+          if (sensorLive) return;
+          $("btnSensor").textContent = "📱 Coba Sensor Lagi";
+          $("btnSensor").disabled = false;
+          msgEl.textContent = "HP tidak mengirim data gerak. Periksa izin 'Sensor gerak' di setelan situs browser, atau coba Chrome/Safari. Tombol tap tetap bisa dipakai.";
+          msgEl.style.display = "block";
+        }, 2500);
       } catch (err) {
         msgEl.textContent = `Gagal mengaktifkan sensor: ${err.message}`;
         msgEl.style.display = "block";
@@ -1082,6 +1155,13 @@
     }
 
     $("btnSensor").addEventListener("click", enableSensors);
+    $("btnCancelSecure").addEventListener("click", () => $("secureHelp").classList.add("hidden"));
+    $("btnGoSecure").addEventListener("click", () => {
+      const data = encodeURIComponent(JSON.stringify({ clientId: profile.clientId, name: profile.name, slot: mySlot }));
+      location.href = `https://${location.hostname}:${securePort}/controller.html#p=${data}`;
+    });
+    if (typeof window.DeviceMotionEvent?.requestPermission !== "function") autoEnableSensors();
+    ["joinS1", "joinS2", "phoneCatchBtn", "phoneBubbleBtn"].forEach((id) => $(id).addEventListener("click", autoEnableSensors));
     $("btnCal").addEventListener("click", () => {
       gammaZero = lastGammaRaw;
       betaZero = lastBetaRaw;

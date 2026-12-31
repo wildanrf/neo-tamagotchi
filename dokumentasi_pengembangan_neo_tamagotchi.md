@@ -15,6 +15,7 @@
 ```text
 neo-tamagotchi/
 ├── server.js                  # Server utama, simulasi kehidupan, Co-Parenting, & Mini-Game
+├── certificate.js             # Sertifikat HTTPS lokal otomatis untuk sensor gerak
 ├── catalog.js                 # Daftar barang toko: harga, slot, dan efek
 ├── data/
 │   ├── pet-state.json         # File penyimpanan progres otomatis (tidak masuk git)
@@ -25,6 +26,7 @@ neo-tamagotchi/
     ├── index.html             # Layar Utama (Kamar Chippy, Dashboard Co-Parenting, Mini-Game)
     ├── controller.html        # Layar Pocket Controller di HP (Sentuh + Sensor Gerak)
     ├── shop.js                # Komponen toko bersama, gambar aksesori, dan warna tema
+    ├── audio.js               # Musik latar dan efek suara (Web Audio, tanpa file audio)
     └── shop.css               # Gaya jendela toko
 ```
 
@@ -45,10 +47,12 @@ neo-tamagotchi/
    * **Layar Utama (Laptop):** `http://localhost:3000`
    * **Controller (HP di Wi-Fi yang sama):** Scan **QR Code** yang tampil di layar laptop, atau buka `http://<IP-WiFi-Laptop>:3000/controller.html`.
 
-> **Catatan HTTP vs HTTPS (Status Saat Ini):**
-> * Setup HTTPS lokal (`mkcert`) saat ini **ditunda/di-skip**.
-> * Di mode **HTTP**, seluruh fitur game—termasuk Co-Parenting, tombol A/B/C, usap/ketuk/swipe layar HP, kedua Mini-Game (via tombol sentuh di HP atau keyboard di laptop), dan Mode Penitipan—tetap berjalan normal.
-> * Jika suatu saat ingin menguji **sensor gerak HP** (`devicemotion` / `deviceorientation`), server bisa diakses sementara lewat *tunnel* HTTPS seperti `cloudflared tunnel --url http://localhost:3000` atau `ngrok http 3000`.
+> **Sensor gerak HP (HTTPS bawaan):**
+> * Browser HP hanya mengizinkan sensor gerak di alamat HTTPS. Server otomatis menyediakannya di port **3443** (HTTP tetap di 3000), tanpa `mkcert` atau tunnel.
+> * Di HP, tekan **Aktifkan Sensor → Lanjut**, lalu setujui peringatan sertifikat. Peringatan muncul karena sertifikatnya dibuat laptop sendiri. Nama dan slot ikut berpindah.
+> * Sertifikat tersimpan di `data/` dan dipakai ulang; dibuat baru bila IP laptop berubah atau hampir kedaluwarsa. `key.pem` + `cert.pem` di folder proyek (misalnya dari `mkcert`) akan diutamakan.
+> * Jika halaman HTTPS tidak terbuka di HP, izinkan Node.js di Windows Firewall untuk port 3443. Port bisa diganti lewat variabel `HTTPS_PORT`.
+> * Tanpa sensor, semua mini-game tetap bisa dimainkan dengan tombol sentuh.
 
 ---
 
@@ -102,6 +106,11 @@ Koin dari mini-game dan misi kini bisa dibelanjakan lewat tombol `🛍️ Toko` 
 * **Kepemilikan:** Barang milik keluarga, jadi tetap ada setelah *Telur Baru*. Harga, saldo, dan kepemilikan selalu diperiksa server.
 * **Menambah barang:** Tambahkan entri di `catalog.js`, lalu gambar (`ACCESSORY_ART`) atau warna (`ROOM_THEMES`) dengan `id` yang sama di `public/shop.js`.
 
+### Musik & Efek Suara
+* Lagu berganti sesuai keadaan: siang, tidur (kotak musik), Tangkap Camilan, dan Gelembung Raksasa. Musik siang berubah warna dan tempo mengikuti tema kamar, dan terdengar teredam saat Chippy di Penitipan.
+* Tombol `🎵 Musik` dan `🔊 Efek` terpisah di laptop. Browser baru mengizinkan suara setelah halaman diklik sekali.
+* Lagu ditulis sebagai not di `TRACKS` pada `public/audio.js`.
+
 ---
 
 ## 4. Pemetaan Kontrol
@@ -119,4 +128,4 @@ Koin dari mini-game dan misi kini bisa dibelanjakan lewat tombol `🛍️ Toko` 
 ## 5. Rencana Pengembangan Berikutnya (Roadmap)
 
 1. **Mode Playdate (2 Peliharaan di 1 Ruangan):** Memperluas struktur `pet` tunggal menjadi daftar `pets[]` agar dua HP bisa membawa peliharaan masing-masing ke satu ruang tamu untuk saling menyapa dan bermain.
-2. **Penyelesaian HTTPS Lokal / Opsi Deployment:** Mengatasi instalasi `mkcert` di laptop atau mempertimbangkan *deployment* web statis/cloud jika kelak ingin dimainkan tanpa laptop.
+2. **Opsi Deployment:** Mempertimbangkan *deployment* web/cloud jika kelak ingin dimainkan tanpa laptop.

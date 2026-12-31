@@ -34,10 +34,12 @@ async function boot(t, { save, files = {}, env = {} } = {}) {
   const g = { dir, clients: [] };
   g.start = async () => {
     const port = await freePort();
+    const securePort = await freePort();
+    g.secureUrl = `https://localhost:${securePort}`;
     g.url = `http://localhost:${port}`;
     g.proc = fork(path.join(ROOT, "server.js"), [], {
       execArgv: ["-r", path.join(__dirname, "shutdown-hook.js")],
-      env: { ...process.env, PORT: String(port), NEO_DATA_DIR: dir, ...env },
+      env: { ...process.env, PORT: String(port), HTTPS_PORT: String(securePort), NEO_DATA_DIR: dir, ...env },
       silent: true,
     });
     await new Promise((ok, fail) => {

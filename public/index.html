@@ -470,7 +470,8 @@
           <span class="chip"><span class="dot" id="topDot1"></span><span id="topName1">Slot 1</span></span>
           <span class="chip"><span class="dot" id="topDot2"></span><span id="topName2">Slot 2</span></span>
           <button class="btn-sm" id="btnSpeed">⚡ Demo Cepat</button>
-          <button class="btn-sm" id="btnSound">🔊 Suara</button>
+          <button class="btn-sm" id="btnMusic">🎵 Musik</button>
+          <button class="btn-sm" id="btnSound">🔊 Efek</button>
           <button class="btn-sm" id="btnRename">✏️ Nama</button>
           <button class="btn-sm" id="btnReset">🔄 Telur Baru</button>
         </div>
@@ -823,7 +824,7 @@
           <div id="qrHint" style="font-size:0.78rem;color:#64748b;">Memuat QR Code...</div>
           <div class="qr-url" id="qrUrl">-</div>
           <div class="qr-warn" id="qrWarn" style="display:none;">
-            Mode HTTP: tombol sentuh mini-game & co-parenting langsung jalan. Gunakan HTTPS (<code>cloudflared</code> / <code>ngrok</code> / <code>mkcert</code>) untuk sensor gerak HP.
+            Mau main dengan goyang dan miringkan HP? Tekan <strong>Aktifkan Sensor</strong> di HP, lalu ikuti petunjuknya.
           </div>
         </div>
       </div>
@@ -884,6 +885,7 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/shop.js"></script>
+  <script src="/audio.js"></script>
   <script>
     const socket = io();
     const $ = (id) => document.getElementById(id);
@@ -893,8 +895,12 @@
     let mgState = { active: false, type: null, items: [], result: null };
     let mgUpdatedAt = performance.now();
     let lastMgType = "catch";
-    let soundOn = true;
+    const readPref = (key) => { try { return localStorage.getItem(key) !== "off"; } catch { return true; } };
+    const savePref = (key, on) => { try { localStorage.setItem(key, on ? "on" : "off"); } catch {} };
+    let soundOn = readPref("neo_sfx");
+    let musicOn = readPref("neo_music");
     let audioCtx = null;
+    let audio = null;
 
     let petX = 380;
     let targetX = 380;
@@ -911,23 +917,46 @@
     function ensureAudio() {
       if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        audio = new GameAudio(audioCtx);
+        audioCtx.addEventListener("statechange", renderSoundButtons);
       }
       if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      updateMusic();
+    }
+
+    function renderSoundButtons() {
+      // Browser baru mengizinkan suara setelah halaman diklik sekali
+      const locked = !audioCtx || audioCtx.state !== "running";
+      $("btnMusic").textContent = !musicOn ? "🎵 Musik mati" : locked ? "🎵 Klik untuk musik" : "🎵 Musik";
+      $("btnSound").textContent = soundOn ? "🔊 Efek" : "🔇 Efek mati";
+    }
+
+    // Memilih lagu sesuai keadaan: mini-game, tidur, dititipkan, atau siang (mengikuti tema kamar)
+    function updateMusic() {
+      if (!audio || !pet) return;
+      if (!musicOn || document.hidden) return audio.stop();
+      if (mgState.active) {
+        audio.play(mgState.type);
+        audio.setBrightness(mgState.type === "bubble" ? 0.45 + (mgState.progress / 100) * 0.55 : 1);
+      } else {
+        audio.play(pet.isSleeping ? "night" : "day", pet.shop?.theme);
+        audio.setBrightness(pet.daycare?.active ? 0.15 : pet.isSleeping ? 0.65 : 0.9);
+      }
+    }
+    setInterval(() => { if (audio && audioCtx.state === "running") audio.scheduleUntil(audioCtx.currentTime + 0.35); }, 60);
+    document.addEventListener("visibilitychange", updateMusic);
+    let musicLockedAtPress = false;
+    ["pointerdown", "keydown"].forEach((type) => window.addEventListener(type, () => {
+      musicLockedAtPress = !audioCtx || audioCtx.state !== "running";
+      if (musicLockedAtPress) ensureAudio();
+    }, true));
+
+    function effect(name, opts) {
+      if (soundOn && audioCtx?.state === "running") audio.effect(name, opts);
     }
 
     function beep(freq, dur = 0.08, type = "sine", gainVal = 0.06) {
-      if (!soundOn || !audioCtx) return;
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(gainVal, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + dur);
+      if (soundOn && audioCtx?.state === "running") audio.beep(freq, dur, type, gainVal);
     }
 
     let toastTimer = null;
@@ -1109,6 +1138,7 @@
       pet = state;
       renderDaycare(state);
       renderTheme(state.shop.theme);
+      updateMusic();
       renderAccessories(state.shop.equipped);
       $("petName").textContent = state.name;
       $("coinChip").textContent = `🪙 ${state.coins || 0} Koin`;
@@ -1383,6 +1413,7 @@
       mgState = next || { active: false, type: null, items: [], result: null };
       mgUpdatedAt = performance.now();
       renderMinigameUI();
+      updateMusic();
     });
 
     socket.on("mgFx", (fx) => {
@@ -1395,19 +1426,19 @@
         beep(640, 0.07, "sine", 0.055);
       } else if (fx.kind === "poop") {
         spawnFx(`${fx.delta}`, fx.x, fx.y, 22, "#dc2626");
-        beep(180, 0.18, "sawtooth", 0.06);
+        effect("splat");
       } else if (fx.kind === "dash") {
         spawnFx("⚡", fx.x, fx.y - 30, 26, fx.byColor || "#38bdf8");
-        beep(520, 0.08, "triangle", 0.05);
+        effect("dash");
       } else if (fx.kind === "pump") {
         bubblePulse = 1.0;
         spawnFx("🫧", 380, 195, 22, fx.byColor || "#38bdf8");
-        beep(300 + (fx.progress || 0) * 4.5, 0.055, "sine", 0.045);
+        effect("pump", { level: fx.progress || 0 });
       } else if (fx.kind === "bubblePop") {
         for (let i = 0; i < 10; i++) {
           spawnFx(i % 2 === 0 ? "🪙" : "🫧", 380 + (Math.random() - 0.5) * 180, 200, 28, "#eab308");
         }
-        [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.18, "triangle", 0.09), i * 85));
+        effect("pop");
       }
     });
 
@@ -1441,7 +1472,7 @@
         $("foodPile").setAttribute("opacity", "1");
         setTimeout(() => $("foodPile").setAttribute("opacity", "0"), 1500);
         spawnFx(ev.icon || "🍎", petX, 255, 24, "#ef4444");
-        beep(420, 0.07, "square", 0.04);
+        effect("munch");
       } else if (ev.type === "clean") {
         for (let i = 0; i < (ev.mega ? 7 : 4); i++) spawnFx("🫧", petX, 270, 24, ev.byColor || "#0ea5e9");
         beep(740, 0.08, "sine", 0.05);
@@ -1455,7 +1486,7 @@
           $("ballRing").setAttribute("stroke", ev.byColor);
           $("ballRing").setAttribute("opacity", "0.85");
         }
-        beep(320, 0.08, "triangle", 0.06);
+        effect("boing");
       } else if (ev.type === "ballCatch") {
         moodOverride = "happy";
         moodUntil = now + 900;
@@ -1545,8 +1576,18 @@
     });
     $("btnSound").addEventListener("click", () => {
       soundOn = !soundOn;
-      $("btnSound").textContent = soundOn ? "🔊 Suara" : "🔇 Bisu";
+      savePref("neo_sfx", soundOn);
+      renderSoundButtons();
     });
+    $("btnMusic").addEventListener("click", () => {
+      // Klik pertama yang membuka kunci suara tidak ikut mematikan musik
+      if (musicOn && musicLockedAtPress) return;
+      musicOn = !musicOn;
+      savePref("neo_music", musicOn);
+      ensureAudio();
+      renderSoundButtons();
+    });
+    renderSoundButtons();
     $("btnRename").addEventListener("click", () => {
       const next = prompt("Nama peliharaan:", pet?.name || "Chippy");
       if (next && next.trim()) socket.emit("renamePet", { name: next.trim() });

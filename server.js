@@ -6,9 +6,11 @@ const os = require("os");
 const express = require("express");
 const { Server } = require("socket.io");
 const QRCode = require("qrcode");
+const { loadCertificate } = require("./certificate");
 const { CATALOG, findItem, createShopState, normalizeShop } = require("./catalog");
 
 const PORT = process.env.PORT || 3000;
+const HTTPS_PORT = Number(process.env.HTTPS_PORT) || 3443; // khusus sensor gerak HP
 const DATA_DIR = process.env.NEO_DATA_DIR || path.join(__dirname, "data");
 const SAVE_FILE = path.join(DATA_DIR, "pet-state.json");
 const BACKUP_FILE = path.join(DATA_DIR, "pet-state.bak.json");
@@ -16,18 +18,25 @@ const BACKUP_FILE = path.join(DATA_DIR, "pet-state.bak.json");
 const app = express();
 app.use(express.static(path.join(__dirname, "public")));
 
-const KEY_FILE = path.join(__dirname, "key.pem");
-const CERT_FILE = path.join(__dirname, "cert.pem");
-const hasCert = fs.existsSync(KEY_FILE) && fs.existsSync(CERT_FILE);
-const protocol = hasCert ? "https" : "http";
-const server = hasCert
-  ? https.createServer(
-      { key: fs.readFileSync(KEY_FILE), cert: fs.readFileSync(CERT_FILE) },
-      app
-    )
-  : http.createServer(app);
-
+const server = http.createServer(app);
 const io = new Server(server);
+let securePort = null; // terisi setelah server HTTPS siap
+
+// Game tetap jalan lewat HTTP walau HTTPS gagal; hanya sensor gerak yang tidak tersedia
+async function startSecureServer() {
+  try {
+    const pair = await loadCertificate({ rootDir: __dirname, dataDir: DATA_DIR, ip: localIp });
+    const secure = https.createServer(pair, app);
+    io.attach(secure);
+    await new Promise((ok, fail) => {
+      secure.once("error", fail);
+      secure.listen(HTTPS_PORT, "0.0.0.0", ok);
+    });
+    securePort = HTTPS_PORT;
+  } catch (err) {
+    console.warn("HTTPS untuk sensor gerak tidak aktif:", err.message);
+  }
+}
 
 function getLocalIP() {
   const nets = os.networkInterfaces();
@@ -1129,10 +1138,10 @@ app.get("/api/info", async (req, res) => {
       Boolean(fwdProto) ||
       (!isLocalhost && !/^\d+\.\d+\.\d+\.\d+(:\d+)?$/.test(reqHost));
 
-    const activeProto = isTunnel ? fwdProto || protocol : protocol;
+    const activeProto = isTunnel ? fwdProto || req.protocol : "http";
     const controllerUrl = isTunnel
       ? `${activeProto}://${reqHost}/controller.html`
-      : `${protocol}://${localIp}:${PORT}/controller.html`;
+      : `http://${localIp}:${PORT}/controller.html`;
 
     const qrDataUrl = await QRCode.toDataURL(controllerUrl, {
       width: 220,
@@ -1142,6 +1151,7 @@ app.get("/api/info", async (req, res) => {
     res.json({
       controllerUrl,
       protocol: activeProto,
+      securePort,
       isSecureForMotion: activeProto === "https",
       qrDataUrl,
     });
@@ -1777,14 +1787,11 @@ function shutdown() {
 }
 ["SIGINT", "SIGTERM", "SIGHUP"].forEach((sig) => process.on(sig, shutdown));
 
-server.listen(PORT, "0.0.0.0", () => {
+server.listen(PORT, "0.0.0.0", async () => {
+  await startSecureServer();
   console.log(`\n=== Neo Tamagotchi Tahap 5 (Toko & Dekorasi) ===`);
-  console.log(`Layar Kamar (Host) : ${protocol}://localhost:${PORT}`);
-  console.log(`Controller HP      : ${protocol}://${localIp}:${PORT}/controller.html`);
-  if (!hasCert) {
-    console.log(
-      `Catatan            : Mode HTTP. Mini-game bisa dimainkan pakai sentuh HP / keyboard laptop; pakai HTTPS (mkcert / cloudflared / ngrok) untuk sensor gerak penuh.`
-    );
-  }
+  console.log(`Layar Kamar (Host) : http://localhost:${PORT}`);
+  if (securePort) console.log(`Sensor gerak HP    : https://${localIp}:${securePort}/controller.html`);
+  console.log(`Controller HP      : http://${localIp}:${PORT}/controller.html`);
   console.log(`=================================================\n`);
 });
