@@ -258,6 +258,47 @@
     .reward-chip.bond { background: #fce7f3; border-color: #ec4899; color: #9d174d; }
     .reward-chip.rec { background: #dcfce7; border-color: #22c55e; color: #166534; }
 
+    /* Layar penuh */
+    .fs-bar {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 16px;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      z-index: 12;
+    }
+    .fs-stats, .fs-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .fs-pill, .fs-actions button {
+      background: rgba(15, 23, 42, 0.86);
+      color: #ffffff;
+      border-radius: 12px;
+      padding: 9px 14px;
+      font-size: clamp(0.95rem, 1.25vw, 1.5rem);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .fs-pill.low { background: #b91c1c; }
+    .fs-actions button:hover { background: #0f766e; }
+    .room-card:fullscreen { border: none; border-radius: 0; background: #0f172a; width: 100vw; height: 100vh; }
+    .room-card:fullscreen #roomSvg { width: 100%; height: 100%; }
+    .room-card:fullscreen .fs-bar { display: flex; }
+    .room-card:fullscreen.playing .fs-bar { display: none; }
+    .room-card:fullscreen .toast,
+    .room-card:fullscreen .ping-bubble,
+    .room-card:fullscreen .mg-pill,
+    .room-card:fullscreen .mg-stop-btn { font-size: clamp(1.05rem, 1.6vw, 1.9rem); }
+    .room-card:fullscreen .ping-bubble { top: 90px; }
+    .room-card:fullscreen .daycare-banner { bottom: 96px; font-size: clamp(1rem, 1.4vw, 1.6rem); }
+    .room-card:fullscreen .mg-result-card { max-width: 520px; padding: 28px 32px; }
+    .room-card:fullscreen .mg-result-card h3 { font-size: 1.9rem; }
+    .room-card:fullscreen .mg-result-sub { font-size: 1.15rem; }
+    .room-card:fullscreen .reward-chip { font-size: 1.2rem; }
+
     /* Penitipan */
     .daycare-banner {
       position: absolute;
@@ -470,6 +511,7 @@
           <span class="chip"><span class="dot" id="topDot1"></span><span id="topName1">Slot 1</span></span>
           <span class="chip"><span class="dot" id="topDot2"></span><span id="topName2">Slot 2</span></span>
           <button class="btn-sm" id="btnSpeed">⚡ Demo Cepat</button>
+          <button class="btn-sm" id="btnFullscreen" title="Tekan F">⛶ Layar Penuh</button>
           <button class="btn-sm" id="btnMusic">🎵 Musik</button>
           <button class="btn-sm" id="btnSound">🔊 Efek</button>
           <button class="btn-sm" id="btnRename">✏️ Nama</button>
@@ -477,9 +519,26 @@
         </div>
       </div>
 
-      <div class="room-card">
+      <div class="room-card" id="roomCard">
         <div class="toast" id="toast">Selamat datang!</div>
         <div class="ping-bubble" id="pingBubble"></div>
+
+        <!-- Bilah ringkas, hanya tampil di layar penuh -->
+        <div class="fs-bar">
+          <div class="fs-stats">
+            <span class="fs-pill" data-stat="hunger" title="Kenyang"></span>
+            <span class="fs-pill" data-stat="happiness" title="Bahagia"></span>
+            <span class="fs-pill" data-stat="cleanliness" title="Bersih"></span>
+            <span class="fs-pill" data-stat="energy" title="Energi"></span>
+            <span class="fs-pill" id="fsCoins" title="Koin"></span>
+          </div>
+          <div class="fs-actions">
+            <button id="fsCatch">🍎 Tangkap</button>
+            <button id="fsBubble">🫧 Gelembung</button>
+            <button id="fsShop">🛍️ Toko</button>
+            <button id="fsExit">✖ Keluar</button>
+          </div>
+        </div>
 
         <div class="daycare-banner" id="daycareBanner">
           <span id="daycareText">🏠 Di Penitipan</span>
@@ -1043,6 +1102,7 @@
       const hud = $("mgHud");
       const resModal = $("mgResult");
       const bubbleGroup = $("mgBubbleGroup");
+      $("roomCard").classList.toggle("playing", mgState.active);
 
       if (mgState.active) {
         lastMgType = mgState.type;
@@ -1092,6 +1152,7 @@
       }
     }
 
+    const FS_ICONS = { hunger: "🍎", happiness: "😊", cleanliness: "🧼", energy: "⚡" };
     let shownTheme = null;
     function renderTheme(id) {
       if (id === shownTheme) return;
@@ -1137,6 +1198,12 @@
     function renderUI(state) {
       pet = state;
       renderDaycare(state);
+      document.querySelectorAll(".fs-pill[data-stat]").forEach((el) => {
+        const v = state.stats[el.dataset.stat];
+        el.textContent = `${FS_ICONS[el.dataset.stat]} ${v}%`;
+        el.classList.toggle("low", v <= 25);
+      });
+      $("fsCoins").textContent = `🪙 ${state.coins}`;
       renderTheme(state.shop.theme);
       updateMusic();
       renderAccessories(state.shop.equipped);
@@ -1551,6 +1618,39 @@
     $("btnShop").addEventListener("click", () => {
       ensureAudio();
       shop.open();
+    });
+
+    // ---------- Layar Penuh ----------
+    async function toggleFullscreen() {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await $("roomCard").requestFullscreen();
+      } catch {
+        showToast("Browser menolak layar penuh. Coba tekan F11.");
+      }
+    }
+    // Isi penuh pada rasio layar umum; di layar sangat lebar atau tegak, tampilkan utuh tanpa terpotong
+    function fitRoom() {
+      const ratio = innerWidth / innerHeight;
+      const fill = document.fullscreenElement && ratio >= 1.55 && ratio <= 1.95;
+      $("roomSvg").setAttribute("preserveAspectRatio", fill ? "xMidYMid slice" : "xMidYMid meet");
+    }
+    document.addEventListener("fullscreenchange", fitRoom);
+    window.addEventListener("resize", fitRoom);
+    ["btnFullscreen", "fsExit"].forEach((id) => $(id).addEventListener("click", (e) => {
+      e.currentTarget.blur(); // agar Spasi saat mini-game tidak menekan tombol ini lagi
+      toggleFullscreen();
+    }));
+    window.addEventListener("keydown", (e) => {
+      if (e.code !== "KeyF" || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target.closest("dialog, select, input")) return;
+      toggleFullscreen();
+    });
+    [["fsCatch", "btnStartCatch"], ["fsBubble", "btnStartBubble"], ["fsShop", "btnShop"]].forEach(([id, target]) => {
+      $(id).addEventListener("click", (e) => {
+        e.currentTarget.blur();
+        $(target).click();
+      });
     });
 
     $("btnDaycare").addEventListener("click", () => {

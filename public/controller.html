@@ -298,6 +298,33 @@
     }
     .mg-pump-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 #3730a3; }
 
+    .mg-quit-btn {
+      border: 2px solid #fca5a5;
+      background: #fff1f2;
+      color: #b91c1c;
+      border-radius: 12px;
+      padding: 9px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .mg-res-title { font-size: 1.02rem; font-weight: 900; text-align: center; }
+    .mg-res-sub { font-size: 0.8rem; color: #475569; text-align: center; line-height: 1.35; }
+    .mg-res-reward { font-size: 0.92rem; font-weight: 900; text-align: center; color: #854d0e; }
+    .mg-res-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .mg-res-row button {
+      border: none;
+      border-radius: 12px;
+      padding: 13px 8px;
+      font-size: 0.9rem;
+      font-weight: 900;
+      color: #ffffff;
+      background: #0f766e;
+      cursor: pointer;
+    }
+    .mg-res-row .close { background: #334155; }
+    .mg-res-row button:disabled { opacity: 0.45; }
+
     .mg-prog-track {
       height: 14px;
       background: #cbd5e1;
@@ -510,6 +537,7 @@
           <button class="steer-btn" id="btnSteerLeft">◀ KIRI</button>
           <button class="steer-btn" id="btnSteerRight">KANAN ▶</button>
         </div>
+        <button class="mg-quit-btn" data-quit>✖ Keluar dari game</button>
       </div>
 
       <!-- Mini-Game 2: Bubble Controls -->
@@ -520,6 +548,18 @@
         </div>
         <div class="mg-prog-track"><div class="mg-prog-fill" id="mgBubbleFill"></div></div>
         <button class="mg-pump-btn" id="btnMgPump">🫧 GOYANG / TAP CEPAT!</button>
+        <button class="mg-quit-btn" data-quit>✖ Keluar dari game</button>
+      </div>
+
+      <!-- Hasil Mini-Game -->
+      <div class="mg-panel hidden" id="mgResultPanel">
+        <div class="mg-res-title" id="resTitle"></div>
+        <div class="mg-res-sub" id="resSub"></div>
+        <div class="mg-res-reward" id="resReward"></div>
+        <div class="mg-res-row">
+          <button id="btnReplay">🔁 Main Lagi</button>
+          <button class="close" id="btnCloseResult">✖ Tutup</button>
+        </div>
       </div>
     </div>
 
@@ -679,11 +719,47 @@
       document.querySelectorAll(".ping-btn").forEach((b) => { b.disabled = !partner; });
     }
 
+    // Tombol hasil dikunci sebentar supaya tap cepat di akhir game tidak langsung menutup atau mengulang
+    const RESULT_LOCK_MS = 900;
+    let resultShownAt = 0;
+    const showingResult = () => !mgState.active && Boolean(mgState.result);
+    const resultLocked = () => performance.now() - resultShownAt < RESULT_LOCK_MS;
+
+    function syncResultPanel() {
+      const panel = $("mgResultPanel");
+      const wasHidden = panel.classList.contains("hidden");
+      panel.classList.toggle("hidden", !showingResult());
+      if (!showingResult()) return;
+      const r = mgState.result;
+      $("resTitle").textContent = r.title;
+      $("resSub").textContent = `${r.subtitle} Skor: ${r.score}`;
+      $("resReward").textContent = [`🪙 +${r.coins}`, r.bond > 0 && `💕 +${r.bond}`, r.isNewRecord && "🏆 Rekor Baru!"].filter(Boolean).join("   ");
+      if (wasHidden) {
+        resultShownAt = performance.now();
+        const buttons = [$("btnReplay"), $("btnCloseResult")];
+        buttons.forEach((b) => { b.disabled = true; });
+        setTimeout(() => buttons.forEach((b) => { b.disabled = false; }), RESULT_LOCK_MS);
+      }
+    }
+
+    function replayMinigame() {
+      if (!showingResult() || resultLocked()) return;
+      vibrate(20);
+      socket.emit("startMinigame", { type: mgState.result.type });
+    }
+
+    function closeResult() {
+      if (!showingResult() || resultLocked()) return;
+      vibrate(12);
+      socket.emit("dismissMgResult");
+    }
+
     function syncMinigamePanels() {
+      syncResultPanel();
       const isCatch = mgState.active && mgState.type === "catch";
       const isBubble = mgState.active && mgState.type === "bubble";
 
-      $("touchPad").classList.toggle("hidden", mgState.active);
+      $("touchPad").classList.toggle("hidden", mgState.active || showingResult());
       $("mgCatchPanel").classList.toggle("hidden", !isCatch);
       $("mgBubblePanel").classList.toggle("hidden", !isBubble);
 
@@ -903,6 +979,13 @@
       socket.emit("setDaycare", { active: !pet?.daycare?.active });
     });
 
+    $("btnReplay").addEventListener("click", replayMinigame);
+    $("btnCloseResult").addEventListener("click", closeResult);
+    document.querySelectorAll("[data-quit]").forEach((btn) => btn.addEventListener("click", () => {
+      vibrate(12);
+      socket.emit("stopMinigame");
+    }));
+
     // Mini-Game Catch Touch Buttons
     $("btnMgDash").addEventListener("pointerdown", (e) => {
       e.preventDefault();
@@ -960,6 +1043,8 @@
       if (mgState.active) {
         if (mgState.type === "catch") socket.emit("mgDash");
         else if (mgState.type === "bubble") socket.emit("mgPump", { intensity: 1.0 });
+      } else if (showingResult()) {
+        replayMinigame();
       } else {
         socket.emit("petAction", { action: actions[cursorIdx] });
       }
@@ -967,6 +1052,7 @@
     $("btnC").addEventListener("click", () => {
       vibrate(12);
       if (mgState.active) socket.emit("stopMinigame");
+      else if (showingResult()) closeResult();
       else socket.emit("petAction", { action: "cancel" });
     });
 

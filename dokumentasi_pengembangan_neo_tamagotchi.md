@@ -88,6 +88,8 @@ Menambahkan aktivitas singkat berhadiah **Koin (`🪙`)** dan **Rekor Terbaik** 
 * **Mini-Game 2: 🫧 Gelembung Raksasa (15 detik)**
   * Pompa gelembung sabun di tengah kamar hingga mencapai $100\%$ sebelum mengempis dan waktu habis.
   * Bergantian memompa dengan pasangan dalam $\le 1.2$ detik mengaktifkan **Kompak x1.4**.
+* **Hasil & Keluar dari HP:** Saat bermain ada tombol **Keluar**; setelah selesai muncul **Main Lagi** (atau `B`) dan **Tutup** (atau `C`), sama seperti di laptop.
+* **Layar Penuh:** Tombol `⛶ Layar Penuh` atau tombol `F` di laptop membesarkan kamar, dengan stat, koin, mini-game, dan Toko di bilah bawah.
 * **Adaptasi UI Otomatis:** Layar HP otomatis beralih ke antarmuka kontrol mini-game saat dimulai, lengkap dengan tombol sentuh cadangan dan dukungan keyboard di laptop.
 
 ### Tahap 4 — Mode Penitipan (*Daycare*) & `lastSavedAt`
