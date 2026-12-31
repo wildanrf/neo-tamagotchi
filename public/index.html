@@ -501,7 +501,7 @@
 
         $("mgCountNum").textContent = mgState.countdown;
         $("mgCountText").textContent = mgState.type === "catch"
-          ? "Tangkap 🍎 🍓 ⭐, hindari 💩"
+          ? "Tangkap 🍎 🍓 ⭐, hindari 💩\nTombol ← → untuk jalan, Spasi untuk lari cepat"
           : "Goyang HP, klik gelembung, atau tekan Spasi cepat-cepat!";
         if (mgState.type === "catch") {
           $("mgScorePill").textContent = `⭐ ${mgState.score}${mgState.streak >= 3 ? `  🔥${mgState.streak}` : ""}`;

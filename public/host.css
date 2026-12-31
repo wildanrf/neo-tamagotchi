@@ -79,7 +79,7 @@ button { cursor: pointer; border: none; font-weight: 700; color: inherit; }
 .mg-countdown { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(15, 23, 42, 0.72); color: #ffffff; text-align: center; z-index: 13; pointer-events: none; }
 .mg-countdown.show { display: flex; }
 .mg-countdown strong { font-size: 9rem; line-height: 1; font-weight: 800; }
-.mg-countdown span { font-size: 1.6rem; font-weight: 700; padding: 6px 22px; margin: 0 16px; border-radius: 22px; background: #0f172a; }
+.mg-countdown span { white-space: pre-line; font-size: 1.6rem; font-weight: 700; padding: 6px 22px; margin: 0 16px; border-radius: 22px; background: #0f172a; }
 .mg-result { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.6); display: none; align-items: center; justify-content: center; z-index: 20; padding: 16px; }
 .mg-result.show { display: flex; }
 .mg-result-card { background: #ffffff; border-radius: 26px; padding: 22px 28px; text-align: center; max-width: 480px; width: 100%; }

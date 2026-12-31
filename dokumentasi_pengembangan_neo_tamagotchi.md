@@ -84,7 +84,7 @@ Mengembangkan server agar dua HP bisa merawat satu peliharaan secara kolaboratif
 
 ### Tahap 3 — Mini-Game Motion & Sistem Koin
 Menambahkan aktivitas singkat berhadiah **Koin (`🪙`)** dan **Rekor Terbaik** yang tersimpan di `pet-state.json`.
-* **Aba-aba 3-2-1:** Setiap permainan diawali hitungan 3 detik beserta petunjuk singkat. Waktu dan input baru dihitung setelahnya.
+* **Aba-aba 3-2-1:** Setiap permainan diawali hitungan 3 detik beserta petunjuk singkat, termasuk tombol keyboard di layar laptop. Waktu dan input baru dihitung setelahnya.
 * **Mini-Game 1: 🍎 Tangkap Camilan (25 detik)**
   * Apel, stroberi, bintang emas, dan kotoran jatuh dari atas kamar.
   * Gerakkan Chippy ke kiri/kanan dan gunakan **Dash** untuk lari 65% lebih cepat dengan jangkauan tangkap lebih lebar selama ±0,5 detik (isi ulang 1,4 detik).
