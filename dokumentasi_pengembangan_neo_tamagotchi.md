@@ -84,7 +84,7 @@ Mengembangkan server agar dua HP bisa merawat satu peliharaan secara kolaboratif
 Menambahkan aktivitas singkat berhadiah **Koin (`🪙`)** dan **Rekor Terbaik** yang tersimpan di `pet-state.json`.
 * **Mini-Game 1: 🍎 Tangkap Camilan (25 detik)**
   * Apel, stroberi, bintang emas, dan kotoran jatuh dari atas kamar.
-  * Gerakkan Chippy ke kiri/kanan dan gunakan **Dash** untuk menangkap item lebih cepat.
+  * Gerakkan Chippy ke kiri/kanan dan gunakan **Dash** untuk lari 65% lebih cepat dengan jangkauan tangkap lebih lebar selama ±0,5 detik (isi ulang 1,4 detik).
 * **Mini-Game 2: 🫧 Gelembung Raksasa (15 detik)**
   * Pompa gelembung sabun di tengah kamar hingga mencapai $100\%$ sebelum mengempis dan waktu habis.
   * Bergantian memompa dengan pasangan dalam $\le 1.2$ detik mengaktifkan **Kompak x1.4**.

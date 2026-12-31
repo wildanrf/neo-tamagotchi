@@ -265,6 +265,23 @@
       box-shadow: 0 4px 0 #9a3412;
       cursor: pointer;
     }
+    .mg-dash-btn { position: relative; overflow: hidden; touch-action: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    .mg-dash-btn small { display: block; font-size: 0.74rem; font-weight: 700; margin-top: 2px; }
+    /* Tirai gelap menyusut selama Dash mengisi ulang */
+    .mg-dash-btn::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      transform: scaleX(0);
+      transform-origin: right;
+    }
+    .mg-dash-btn.cooling::after { animation: dashCool 1.4s linear; }
+    @keyframes dashCool { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+    body.playing .shell-head { width: 56%; }
+    /* Saat bermain, menu lain disembunyikan agar tombol besar dan tidak salah tekan */
+    body.playing .icon-bar, body.playing .mini-stats,
+    body.playing #mgBar, body.playing #daycareBar, body.playing #pingBar, body.playing #btnLeave { display: none; }
     .mg-dash-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #9a3412; }
 
     .mg-steer-row {
@@ -277,12 +294,20 @@
       background: #e0f2fe;
       color: #0c4a6e;
       border-radius: 12px;
-      padding: 12px;
-      font-size: 0.9rem;
+      height: clamp(130px, 24svh, 200px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 1.05rem;
       font-weight: 900;
       touch-action: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
     }
-    .steer-btn:active { background: #7dd3fc; }
+    .steer-btn b { font-size: 3.2rem; line-height: 1; }
+    .steer-btn.held { background: #38bdf8; border-color: #075985; }
 
     .mg-pump-btn {
       border: none;
@@ -532,11 +557,11 @@
           <span id="mgCatchScore">🍎 Skor: 0</span>
           <span id="mgCatchTime">⏱️ 25.0s</span>
         </div>
-        <button class="mg-dash-btn" id="btnMgDash">⚡ DASH! (atau Goyang HP)</button>
         <div class="mg-steer-row">
-          <button class="steer-btn" id="btnSteerLeft">◀ KIRI</button>
-          <button class="steer-btn" id="btnSteerRight">KANAN ▶</button>
+          <button class="steer-btn" id="btnSteerLeft"><b>◀</b>KIRI</button>
+          <button class="steer-btn" id="btnSteerRight"><b>▶</b>KANAN</button>
         </div>
+        <button class="mg-dash-btn" id="btnMgDash">⚡ DASH<small id="dashHint"></small></button>
         <button class="mg-quit-btn" data-quit>✖ Keluar dari game</button>
       </div>
 
@@ -756,6 +781,8 @@
 
     function syncMinigamePanels() {
       syncResultPanel();
+      document.body.classList.toggle("playing", mgState.active);
+      if (!mgState.active) releaseSteer();
       const isCatch = mgState.active && mgState.type === "catch";
       const isBubble = mgState.active && mgState.type === "bubble";
 
@@ -990,20 +1017,54 @@
     $("btnMgDash").addEventListener("pointerdown", (e) => {
       e.preventDefault();
       vibrate(25);
-      socket.emit("mgDash");
+      sendDash();
     });
 
+    let dashReadyAt = 0;
+    function sendDash() {
+      const now = performance.now();
+      if (now < dashReadyAt) return;
+      dashReadyAt = now + 1400; // sama dengan jeda di server
+      const btn = $("btnMgDash");
+      btn.classList.remove("cooling");
+      void btn.offsetWidth; // memulai ulang animasi
+      btn.classList.add("cooling");
+      socket.emit("mgDash");
+    }
+
+    // Arah mengikuti tombol yang terakhir ditekan; melepas satu tombol tidak menghentikan yang lain
+    const held = [];
+    let lastDir = 0;
+    function syncSteer() {
+      const dir = held.length ? held[held.length - 1] : 0;
+      $("btnSteerLeft").classList.toggle("held", dir === -1);
+      $("btnSteerRight").classList.toggle("held", dir === 1);
+      if (dir === lastDir) return;
+      lastDir = dir;
+      socket.emit("mgMove", { dir });
+    }
+    function releaseSteer() {
+      held.length = 0;
+      syncSteer();
+    }
     function bindSteer(btn, dir) {
-      const start = (e) => {
+      const drop = () => {
+        const i = held.indexOf(dir);
+        if (i >= 0) held.splice(i, 1);
+      };
+      btn.addEventListener("pointerdown", (e) => {
         e.preventDefault();
         btn.setPointerCapture?.(e.pointerId);
-        socket.emit("mgMove", { dir });
-      };
-      const end = () => socket.emit("mgMove", { dir: 0 });
-      btn.addEventListener("pointerdown", start);
-      btn.addEventListener("pointerup", end);
-      btn.addEventListener("pointercancel", end);
+        vibrate(10);
+        drop();
+        held.push(dir);
+        syncSteer();
+      });
+      ["pointerup", "pointercancel"].forEach((type) => btn.addEventListener(type, () => { drop(); syncSteer(); }));
     }
+    [$("btnSteerLeft"), $("btnSteerRight"), $("btnMgDash"), $("btnMgPump")].forEach((btn) => {
+      btn.addEventListener("contextmenu", (e) => e.preventDefault()); // tahan lama tidak memunculkan menu
+    });
     bindSteer($("btnSteerLeft"), -1);
     bindSteer($("btnSteerRight"), 1);
 
@@ -1041,7 +1102,7 @@
     $("btnB").addEventListener("click", () => {
       vibrate(20);
       if (mgState.active) {
-        if (mgState.type === "catch") socket.emit("mgDash");
+        if (mgState.type === "catch") sendDash();
         else if (mgState.type === "bubble") socket.emit("mgPump", { intensity: 1.0 });
       } else if (showingResult()) {
         replayMinigame();
@@ -1114,7 +1175,7 @@
     // ---------- Motion Sensors ----------
     function updateSensorLabels() {
       $("btnMgPump").textContent = sensorLive ? "🫧 GOYANG HP!" : "🫧 TAP CEPAT!";
-      $("btnMgDash").textContent = sensorLive ? "⚡ DASH! (atau Goyang HP)" : "⚡ DASH!";
+      $("dashHint").textContent = sensorLive ? "Lari cepat sebentar (atau goyang HP)" : "Lari cepat sebentar";
       $("phoneBubbleBtn").textContent = sensorLive ? "🫧 Gelembung (Goyang)" : "🫧 Gelembung (Tap)";
       $("phoneCatchBtn").textContent = sensorLive ? "🍎 Tangkap (Miring)" : "🍎 Tangkap (Tombol)";
       if (sensorLive) {
