@@ -10,6 +10,11 @@ test("HP bisa menutup hasil mini-game dan keluar di tengah permainan", async (t)
   const hp = await g.client(1);
   hp.emit("startMinigame", { type: "bubble" });
   await wait(200);
+  assert.equal(mg.countdown, 3);
+  hp.emit("mgPump", { intensity: 1.5 }); // selama aba-aba belum dihitung
+  await wait(200);
+  assert.equal(mg.progress, 0);
+  await wait(3000);
   for (let i = 0; i < 30 && !mg.result; i++) { hp.emit("mgPump", { intensity: 1.5 }); await wait(110); }
   assert.equal(mg.result.type, "bubble");
   hp.emit("dismissMgResult");

@@ -3,575 +3,60 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Neo Tamagotchi — Mini-Game Motion</title>
-  <style>
-    :root {
-      --bg: #eef6f0;
-      --card: #ffffff;
-      --border: #d5e1d8;
-      --ink: #1e293b;
-      --muted: #64748b;
-      --mint: #14b8a6;
-      --p1: #0ea5e9;
-      --p2: #f97316;
-      --gold: #eab308;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-      background: var(--bg);
-      color: var(--ink);
-      min-height: 100vh;
-      padding: 16px;
-    }
-
-    .app {
-      max-width: 1280px;
-      margin: 0 auto;
-      display: grid;
-      grid-template-columns: 1fr 310px;
-      gap: 16px;
-      align-items: start;
-    }
-
-    @media (max-width: 980px) {
-      .app { grid-template-columns: 1fr; }
-    }
-
-    .stage-col { display: flex; flex-direction: column; gap: 12px; }
-
-    .topbar {
-      background: var(--card);
-      border: 2px solid var(--border);
-      border-radius: 16px;
-      padding: 10px 16px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 900;
-      font-size: 1.1rem;
-    }
-
-    .brand-dot {
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, #0ea5e9, #f97316);
-      box-shadow: 0 0 0 4px rgba(20, 184, 166, 0.16);
-    }
-
-    .top-chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-
-    .chip {
-      font-size: 0.78rem;
-      font-weight: 700;
-      padding: 5px 10px;
-      border-radius: 999px;
-      border: 1.5px solid var(--border);
-      background: #f8fafc;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .chip.coin {
-      background: #fef9c3;
-      border-color: #eab308;
-      color: #854d0e;
-      font-weight: 900;
-    }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; }
-    .dot.p1 { background: var(--p1); }
-    .dot.p2 { background: var(--p2); }
-
-    button {
-      font-family: inherit;
-      cursor: pointer;
-      border: none;
-      font-weight: 700;
-      transition: transform 0.08s, opacity 0.15s;
-    }
-    button:active { transform: scale(0.96); }
-
-    .btn-sm {
-      background: #f1f5f9;
-      border: 1.5px solid #cbd5e1;
-      color: var(--ink);
-      border-radius: 10px;
-      padding: 5px 10px;
-      font-size: 0.78rem;
-    }
-
-    .room-card {
-      position: relative;
-      background: #fef3c7;
-      border: 3px solid #cbd5e1;
-      border-radius: 22px;
-      overflow: hidden;
-      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
-    }
-
-    #roomSvg { display: block; width: 100%; height: auto; user-select: none; cursor: grab; }
-    #roomSvg:active { cursor: grabbing; }
-
-    .toast {
-      position: absolute;
-      top: 14px;
-      left: 50%;
-      transform: translateX(-50%) translateY(-10px);
-      background: rgba(15, 23, 42, 0.9);
-      color: #fff;
-      padding: 7px 16px;
-      border-radius: 999px;
-      font-size: 0.86rem;
-      font-weight: 700;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s, transform 0.2s;
-      z-index: 16;
-      white-space: nowrap;
-      max-width: 92%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-
-    .ping-bubble {
-      position: absolute;
-      top: 52px;
-      left: 50%;
-      transform: translateX(-50%) scale(0.9);
-      background: #ffffff;
-      color: #0f172a;
-      border: 3px solid #0ea5e9;
-      padding: 8px 16px;
-      border-radius: 16px;
-      font-size: 0.88rem;
-      font-weight: 800;
-      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s, transform 0.2s;
-      z-index: 15;
-      white-space: nowrap;
-    }
-    .ping-bubble.show { opacity: 1; transform: translateX(-50%) scale(1); }
-
-    /* Mini-Game Live HUD inside Room */
-    .mg-hud {
-      position: absolute;
-      top: 12px;
-      left: 12px;
-      right: 12px;
-      display: none;
-      justify-content: space-between;
-      align-items: center;
-      pointer-events: none;
-      z-index: 14;
-      gap: 8px;
-    }
-    .mg-hud.show { display: flex; }
-
-    .mg-pill {
-      background: rgba(15, 23, 42, 0.86);
-      color: #ffffff;
-      padding: 7px 14px;
-      border-radius: 999px;
-      font-size: 0.88rem;
-      font-weight: 900;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      border: 2px solid rgba(255, 255, 255, 0.2);
-    }
-    .mg-pill.boost {
-      background: #ec4899;
-      border-color: #fbcfe8;
-      animation: pulse 0.55s infinite alternate;
-    }
-    @keyframes pulse {
-      from { transform: scale(1); }
-      to { transform: scale(1.06); }
-    }
-
-    .mg-stop-btn {
-      pointer-events: auto;
-      background: #ef4444;
-      color: #ffffff;
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 800;
-    }
-
-    /* Mini-Game Result Overlay inside Room */
-    .mg-result {
-      position: absolute;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.55);
-      backdrop-filter: blur(3px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 20;
-      padding: 16px;
-    }
-    .mg-result.show { display: flex; }
-
-    .mg-result-card {
-      background: #ffffff;
-      border: 3px solid #1e293b;
-      box-shadow: 0 10px 0 rgba(15, 23, 42, 0.35);
-      border-radius: 20px;
-      padding: 18px 22px;
-      text-align: center;
-      max-width: 360px;
-      width: 100%;
-    }
-    .mg-result-card h3 { font-size: 1.25rem; font-weight: 900; margin-bottom: 4px; }
-    .mg-result-sub { font-size: 0.84rem; color: var(--muted); margin-bottom: 12px; }
-    .mg-rewards {
-      display: flex;
-      justify-content: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-bottom: 14px;
-    }
-    .reward-chip {
-      background: #fef9c3;
-      border: 2px solid #eab308;
-      color: #854d0e;
-      padding: 6px 12px;
-      border-radius: 12px;
-      font-weight: 900;
-      font-size: 0.9rem;
-    }
-    .reward-chip.bond { background: #fce7f3; border-color: #ec4899; color: #9d174d; }
-    .reward-chip.rec { background: #dcfce7; border-color: #22c55e; color: #166534; }
-
-    /* Layar penuh */
-    .fs-bar {
-      position: absolute;
-      left: 16px;
-      right: 16px;
-      bottom: 16px;
-      display: none;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      z-index: 12;
-    }
-    .fs-stats, .fs-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .fs-pill, .fs-actions button {
-      background: rgba(15, 23, 42, 0.86);
-      color: #ffffff;
-      border-radius: 12px;
-      padding: 9px 14px;
-      font-size: clamp(0.95rem, 1.25vw, 1.5rem);
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-    .fs-pill.low { background: #b91c1c; }
-    .fs-actions button:hover { background: #0f766e; }
-    .room-card:fullscreen { border: none; border-radius: 0; background: #0f172a; width: 100vw; height: 100vh; }
-    .room-card:fullscreen #roomSvg { width: 100%; height: 100%; }
-    .room-card:fullscreen .fs-bar { display: flex; }
-    .room-card:fullscreen.playing .fs-bar { display: none; }
-    .room-card:fullscreen .toast,
-    .room-card:fullscreen .ping-bubble,
-    .room-card:fullscreen .mg-pill,
-    .room-card:fullscreen .mg-stop-btn { font-size: clamp(1.05rem, 1.6vw, 1.9rem); }
-    .room-card:fullscreen .ping-bubble { top: 90px; }
-    .room-card:fullscreen .daycare-banner { bottom: 96px; font-size: clamp(1rem, 1.4vw, 1.6rem); }
-    .room-card:fullscreen .mg-result-card { max-width: 520px; padding: 28px 32px; }
-    .room-card:fullscreen .mg-result-card h3 { font-size: 1.9rem; }
-    .room-card:fullscreen .mg-result-sub { font-size: 1.15rem; }
-    .room-card:fullscreen .reward-chip { font-size: 1.2rem; }
-
-    /* Penitipan */
-    .daycare-banner {
-      position: absolute;
-      left: 50%;
-      bottom: 14px;
-      transform: translateX(-50%);
-      display: none;
-      align-items: center;
-      gap: 12px;
-      background: rgba(15, 23, 42, 0.9);
-      color: #ffffff;
-      padding: 8px 10px 8px 16px;
-      border-radius: 999px;
-      font-size: 0.86rem;
-      font-weight: 700;
-      white-space: nowrap;
-      z-index: 13;
-    }
-    .daycare-banner.show { display: flex; }
-    .btn-daycare {
-      background: #0f766e;
-      color: #ffffff;
-      border-radius: 999px;
-      padding: 8px 16px;
-      font-size: 0.84rem;
-    }
-    .daycare-status { font-size: 0.8rem; color: var(--muted); line-height: 1.4; margin: 6px 0 10px; }
-    .daycare-policy { display: block; font-size: 0.76rem; font-weight: 700; margin-top: 12px; }
-    .daycare-policy select {
-      width: 100%;
-      margin-top: 4px;
-      padding: 7px 8px;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 10px;
-      background: #f8fafc;
-      color: var(--ink);
-      font: inherit;
-    }
-
-    /* Action & Mini-Game Strip */
-    .quick-bar {
-      background: var(--card);
-      border: 2px solid var(--border);
-      border-radius: 16px;
-      padding: 10px 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-
-    .quick-actions { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
-
-    .btn-action {
-      background: #f8fafc;
-      border: 2px solid #cbd5e1;
-      color: var(--ink);
-      padding: 6px 11px;
-      border-radius: 12px;
-      font-size: 0.8rem;
-    }
-    .btn-action.active { background: #ccfbf1; border-color: var(--mint); color: #0f766e; }
-
-    .mg-bar {
-      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-      color: #f8fafc;
-      border: 2px solid #334155;
-      border-radius: 16px;
-      padding: 12px 16px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    .mg-bar-title { font-size: 0.9rem; font-weight: 900; }
-    .mg-bar-hint { font-size: 0.74rem; color: #94a3b8; margin-top: 2px; }
-
-    .btn-mg {
-      padding: 9px 14px;
-      border-radius: 12px;
-      font-size: 0.82rem;
-      font-weight: 900;
-      color: #ffffff;
-      display: inline-flex;
-      flex-direction: column;
-      align-items: flex-start;
-      line-height: 1.15;
-    }
-    .btn-mg small { font-size: 0.66rem; font-weight: 700; opacity: 0.9; }
-    .btn-mg.catch { background: linear-gradient(135deg, #f59e0b, #ea580c); }
-    .btn-mg.bubble { background: linear-gradient(135deg, #0ea5e9, #6366f1); }
-
-    /* Bottom Co-op Grid */
-    .bottom-grid {
-      display: grid;
-      grid-template-columns: 1.25fr 1fr;
-      gap: 12px;
-    }
-    @media (max-width: 720px) {
-      .bottom-grid { grid-template-columns: 1fr; }
-    }
-
-    .card {
-      background: var(--card);
-      border: 2px solid var(--border);
-      border-radius: 18px;
-      padding: 14px 16px;
-    }
-    .card-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-      gap: 8px;
-    }
-    .card h3 {
-      font-size: 0.78rem;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--muted);
-    }
-
-    .bond-pill {
-      font-size: 0.74rem;
-      font-weight: 800;
-      padding: 3px 9px;
-      border-radius: 999px;
-      background: #fce7f3;
-      color: #be185d;
-    }
-    .bond-track { height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 12px; }
-    .bond-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #ec4899, #f97316); transition: width 0.3s ease; }
-
-    .parents-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-    .parent-card { border-radius: 12px; padding: 8px 10px; border: 2px solid #e2e8f0; background: #f8fafc; }
-    .parent-card.s1 { border-left: 5px solid var(--p1); }
-    .parent-card.s2 { border-left: 5px solid var(--p2); }
-    .p-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-bottom: 3px; }
-    .p-title { font-weight: 900; font-size: 0.88rem; }
-    .p-status { font-size: 0.68rem; font-weight: 700; color: #64748b; }
-    .p-status.online { color: #15803d; }
-    .p-meta { font-size: 0.74rem; color: #475569; margin-bottom: 4px; }
-    .btn-kick { font-size: 0.66rem; padding: 2px 6px; border-radius: 6px; background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
-
-    .share-bar { height: 10px; border-radius: 999px; background: #e2e8f0; overflow: hidden; display: flex; margin-bottom: 4px; }
-    .share-s1 { background: var(--p1); height: 100%; transition: width 0.3s; }
-    .share-s2 { background: var(--p2); height: 100%; transition: width 0.3s; }
-    .share-labels { display: flex; justify-content: space-between; font-size: 0.7rem; font-weight: 700; color: #475569; margin-bottom: 10px; }
-
-    .missions { display: flex; flex-direction: column; gap: 6px; }
-    .mission-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 6px 10px;
-      border-radius: 10px;
-      background: #f8fafc;
-      border: 1.5px solid #e2e8f0;
-      font-size: 0.78rem;
-      font-weight: 600;
-    }
-    .mission-item.done { background: #dcfce7; border-color: #86efac; color: #166534; }
-
-    .log-list { list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 0.77rem; color: #334155; max-height: 225px; overflow-y: auto; }
-    .log-list li { padding: 6px 8px; background: #f8fafc; border-radius: 9px; border-left: 3.5px solid var(--mint); line-height: 1.35; }
-    .log-tag { display: inline-block; color: #ffffff; font-size: 0.66rem; font-weight: 800; padding: 1px 6px; border-radius: 999px; margin-right: 5px; }
-
-    /* Sidebar */
-    .sidebar { display: flex; flex-direction: column; gap: 12px; }
-    .qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
-    .qr-wrap img { width: 152px; height: 152px; border-radius: 12px; border: 1.5px solid #cbd5e1; padding: 4px; background: #fff; }
-    .qr-url { font-family: ui-monospace, Menlo, monospace; font-size: 0.7rem; background: #f1f5f9; padding: 4px 8px; border-radius: 6px; word-break: break-all; width: 100%; }
-    .qr-warn { font-size: 0.71rem; line-height: 1.35; color: #92400e; background: #fef3c7; border: 1px solid #f59e0b; border-radius: 8px; padding: 6px 8px; text-align: left; }
-
-    .pet-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
-    .pet-title { font-size: 1.15rem; font-weight: 900; }
-    .stage-pill { font-size: 0.72rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: #e0f2fe; color: #0369a1; }
-    .meta-row { font-size: 0.8rem; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 6px; }
-    .evo-bar { height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 4px; }
-    .evo-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #14b8a6, #0ea5e9); transition: width 0.3s ease; }
-
-    .stat-row { margin-bottom: 8px; }
-    .stat-row:last-child { margin-bottom: 0; }
-    .stat-label { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 700; margin-bottom: 3px; }
-    .track { height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
-    .fill { height: 100%; width: 0%; border-radius: 999px; transition: width 0.25s ease; }
-
-    .night-shade { transition: opacity 0.55s ease; }
-    .fx-item { font-weight: 900; pointer-events: none; animation: floatUp 1.1s ease-out forwards; }
-    @keyframes floatUp {
-      0% { transform: translateY(0) scale(0.7); opacity: 1; }
-      100% { transform: translateY(-70px) scale(1.2); opacity: 0; }
-    }
-  </style>
+  <title>Neo Tamagotchi</title>
+  <link rel="stylesheet" href="/ui.css" />
+  <link rel="stylesheet" href="/host.css" />
   <link rel="stylesheet" href="/shop.css" />
 </head>
 <body>
   <div class="app">
-    <div class="stage-col">
-      <div class="topbar">
-        <div class="brand">
-          <span class="brand-dot"></span>
-          <span>Neo Tamagotchi</span>
-        </div>
-        <div class="top-chips">
-          <span class="chip coin" id="coinChip">🪙 0 Koin</span>
-          <button class="btn-sm" id="btnShop">🛍️ Toko</button>
-          <span class="chip"><span class="dot" id="topDot1"></span><span id="topName1">Slot 1</span></span>
-          <span class="chip"><span class="dot" id="topDot2"></span><span id="topName2">Slot 2</span></span>
-          <button class="btn-sm" id="btnSpeed">⚡ Demo Cepat</button>
-          <button class="btn-sm" id="btnFullscreen" title="Tekan F">⛶ Layar Penuh</button>
-          <button class="btn-sm" id="btnMusic">🎵 Musik</button>
-          <button class="btn-sm" id="btnSound">🔊 Efek</button>
-          <button class="btn-sm" id="btnRename">✏️ Nama</button>
-          <button class="btn-sm" id="btnReset">🔄 Telur Baru</button>
-        </div>
-      </div>
+    <header class="topbar">
+      <div class="brand">Neo Tamagotchi</div>
+      <span class="chip coin" id="coinChip">🪙 0</span>
+      <span class="chip" id="topChip1" hidden><span class="dot" id="topDot1"></span><span id="topName1">Slot 1</span></span>
+      <span class="chip" id="topChip2" hidden><span class="dot" id="topDot2"></span><span id="topName2">Slot 2</span></span>
+      <button class="tool" id="btnFullscreen" title="Tekan F">⛶ Layar Penuh</button>
+      <button class="tool" id="btnMusic">🎵 Musik</button>
+      <button class="tool" id="btnSound">🔊 Efek</button>
+      <button class="tool" id="btnSettings">⚙️ Pengaturan</button>
+    </header>
 
+    <main class="stage-col">
       <div class="room-card" id="roomCard">
-        <div class="toast" id="toast">Selamat datang!</div>
-        <div class="ping-bubble" id="pingBubble"></div>
+        <div class="stage">
+          <div class="toast" id="toast" role="status"></div>
+          <div class="ping-bubble" id="pingBubble"></div>
 
-        <!-- Bilah ringkas, hanya tampil di layar penuh -->
-        <div class="fs-bar">
-          <div class="fs-stats">
-            <span class="fs-pill" data-stat="hunger" title="Kenyang"></span>
-            <span class="fs-pill" data-stat="happiness" title="Bahagia"></span>
-            <span class="fs-pill" data-stat="cleanliness" title="Bersih"></span>
-            <span class="fs-pill" data-stat="energy" title="Energi"></span>
-            <span class="fs-pill" id="fsCoins" title="Koin"></span>
+          <div class="daycare-banner" id="daycareBanner">
+            <span id="daycareText"></span>
+            <button class="btn-main" id="btnPickup">👋 Jemput</button>
           </div>
-          <div class="fs-actions">
-            <button id="fsCatch">🍎 Tangkap</button>
-            <button id="fsBubble">🫧 Gelembung</button>
-            <button id="fsShop">🛍️ Toko</button>
-            <button id="fsExit">✖ Keluar</button>
-          </div>
-        </div>
 
-        <div class="daycare-banner" id="daycareBanner">
-          <span id="daycareText">🏠 Di Penitipan</span>
-          <button class="btn-daycare" id="btnPickup">👋 Jemput</button>
-        </div>
-
-        <!-- Mini-Game Live HUD -->
-        <div class="mg-hud" id="mgHud">
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <span class="mg-pill" id="mgTitlePill">🎮 Mini-Game</span>
-            <span class="mg-pill" id="mgScorePill">Skor: 0</span>
-            <span class="mg-pill boost" id="mgBoostPill" style="display:none;">💕 KOMPAK x1.4!</span>
-          </div>
-          <div style="display:flex;gap:8px;align-items:center;">
-            <span class="mg-pill" id="mgTimePill">⏱️ 25.0s</span>
-            <button class="mg-stop-btn" id="btnStopMg">✖ Keluar</button>
-          </div>
-        </div>
-
-        <!-- Mini-Game Result Modal -->
-        <div class="mg-result" id="mgResult">
-          <div class="mg-result-card">
-            <h3 id="resTitle">Selesai!</h3>
-            <p class="mg-result-sub" id="resSub">-</p>
-            <div class="mg-rewards" id="resRewards"></div>
-            <div style="display:flex;gap:8px;justify-content:center;">
-              <button class="btn-mg catch" id="btnReplayMg" style="align-items:center;padding:9px 18px;">🔁 Main Lagi</button>
-              <button class="btn-sm" id="btnCloseRes" style="padding:9px 16px;font-size:0.84rem;">Tutup</button>
+          <div class="mg-hud" id="mgHud">
+            <div>
+              <span class="mg-pill" id="mgScorePill">Skor: 0</span>
+              <span class="mg-pill boost" id="mgBoostPill" style="display:none;">💕 Kompak!</span>
+            </div>
+            <div>
+              <span class="mg-pill" id="mgTimePill">⏱️ 25</span>
+              <button class="mg-stop-btn" id="btnStopMg">✖ Keluar</button>
             </div>
           </div>
-        </div>
+          <div class="mg-countdown" id="mgCountdown"><strong id="mgCountNum">3</strong><span id="mgCountText"></span></div>
 
-        <svg id="roomSvg" viewBox="0 0 760 440" aria-label="Kamar Chippy">
+          <div class="mg-result" id="mgResult">
+            <div class="mg-result-card">
+              <h3 id="resTitle">Selesai!</h3>
+              <p class="mg-result-sub" id="resSub"></p>
+              <div class="mg-rewards" id="resRewards"></div>
+              <div class="res-actions">
+                <button class="btn-main" id="btnReplayMg">🔁 Main Lagi</button>
+                <button class="btn-main close" id="btnCloseRes">✖ Tutup</button>
+              </div>
+            </div>
+          </div>
+
+          <svg id="roomSvg" viewBox="0 0 760 440" aria-label="Kamar Chippy">
           <defs>
             <linearGradient id="wallDay" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stop-color="#fef9c3" />
@@ -706,64 +191,11 @@
             <ellipse id="petShadow" cx="0" cy="24" rx="46" ry="12" fill="rgba(15, 23, 42, 0.18)" />
             <!-- Dash Aura Ring -->
             <circle id="dashAura" cx="0" cy="-24" r="62" fill="none" stroke="#38bdf8" stroke-width="5" stroke-dasharray="14 8" opacity="0" />
-            <g id="petBodyAnim">
-              <g id="eggGroup">
-                <ellipse cx="0" cy="-22" rx="38" ry="46" fill="#f0fdfa" stroke="#0f766e" stroke-width="3.5" />
-                <circle cx="-14" cy="-34" r="9" fill="#5eead4" />
-                <circle cx="16" cy="-16" r="11" fill="#99f6e4" />
-                <circle cx="-8" cy="-4" r="6" fill="#38bdf8" opacity="0.6" />
-                <path id="eggCrack1" d="M -18 -26 L -4 -18 L 6 -28 L 16 -20" fill="none" stroke="#0f172a" stroke-width="3" opacity="0" stroke-linecap="round" />
-                <path id="eggCrack2" d="M -24 -12 L -10 -4 L 2 -14 L 18 -6 L 26 -14" fill="none" stroke="#0f172a" stroke-width="3.5" opacity="0" stroke-linecap="round" />
-              </g>
-
-              <g id="creatureGroup" style="display:none;">
-                <g id="wingsGroup" opacity="0">
-                  <path d="M -30 -32 Q -78 -62 -68 -18 Q -50 -6 -28 -16 Z" fill="#fefce8" stroke="#ca8a04" stroke-width="2.5" />
-                  <path d="M 30 -32 Q 78 -62 68 -18 Q 50 -6 28 -16 Z" fill="#fefce8" stroke="#ca8a04" stroke-width="2.5" />
-                </g>
-                <g id="earsGroup">
-                  <ellipse cx="-22" cy="-76" rx="13" ry="30" transform="rotate(-14 -22 -76)" fill="#5eead4" stroke="#0f766e" stroke-width="3.5" />
-                  <ellipse cx="-22" cy="-74" rx="6" ry="18" transform="rotate(-14 -22 -74)" fill="#fda4af" opacity="0.8" />
-                  <ellipse cx="22" cy="-76" rx="13" ry="30" transform="rotate(14 22 -76)" fill="#5eead4" stroke="#0f766e" stroke-width="3.5" />
-                  <ellipse cx="22" cy="-74" rx="6" ry="18" transform="rotate(14 22 -74)" fill="#fda4af" opacity="0.8" />
-                </g>
-                <ellipse cx="-18" cy="14" rx="14" ry="8" fill="#0d9488" stroke="#0f766e" stroke-width="3" />
-                <ellipse cx="18" cy="14" rx="14" ry="8" fill="#0d9488" stroke="#0f766e" stroke-width="3" />
-                <ellipse cx="0" cy="-24" rx="44" ry="42" fill="#5eead4" stroke="#0f766e" stroke-width="3.5" />
-                <ellipse cx="0" cy="-14" rx="28" ry="24" fill="#ccfbf1" />
-                <g id="chillBand" opacity="0">
-                  <rect x="-38" y="-54" width="76" height="10" rx="5" fill="#f97316" stroke="#9a3412" stroke-width="2" />
-                </g>
-                <ellipse id="angelHalo" cx="0" cy="-106" rx="20" ry="6" fill="none" stroke="#facc15" stroke-width="4" opacity="0" />
-                <g id="eyesOpen">
-                  <ellipse cx="-16" cy="-32" rx="6" ry="8" fill="#0f172a" />
-                  <ellipse cx="16" cy="-32" rx="6" ry="8" fill="#0f172a" />
-                  <circle cx="-18" cy="-35" r="2.5" fill="#ffffff" />
-                  <circle cx="14" cy="-35" r="2.5" fill="#ffffff" />
-                </g>
-                <g id="eyesHappy" opacity="0" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round">
-                  <path d="M -23 -31 Q -16 -40 -9 -31" />
-                  <path d="M 9 -31 Q 16 -40 23 -31" />
-                </g>
-                <g id="eyesSleep" opacity="0" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round">
-                  <line x1="-22" y1="-31" x2="-10" y2="-31" />
-                  <line x1="10" y1="-31" x2="22" y2="-31" />
-                </g>
-                <ellipse cx="-26" cy="-22" rx="7" ry="4" fill="#fb7185" opacity="0.55" />
-                <ellipse cx="26" cy="-22" rx="7" ry="4" fill="#fb7185" opacity="0.55" />
-                <path id="mouthPath" d="M -8 -20 Q 0 -12 8 -20" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round" />
-                <ellipse cx="-44" cy="-16" rx="10" ry="16" transform="rotate(24 -44 -16)" fill="#5eead4" stroke="#0f766e" stroke-width="3" />
-                <ellipse cx="44" cy="-16" rx="10" ry="16" transform="rotate(-24 44 -16)" fill="#5eead4" stroke="#0f766e" stroke-width="3" />
-                <g id="wearNeck"></g>
-                <g id="wearFace"></g>
-                <g id="wearHead"></g>
-                <text id="sickMark" x="34" y="-66" font-size="22" opacity="0">🤒</text>
-                <text id="dizzyMark" x="0" y="-108" text-anchor="middle" font-size="22" opacity="0">💫</text>
-                <g id="callBubble" opacity="0" transform="translate(36, -90)">
-                  <circle cx="0" cy="0" r="15" fill="#fef08a" stroke="#ca8a04" stroke-width="2.5" />
-                  <text x="0" y="6" text-anchor="middle" font-size="18" font-weight="900" fill="#991b1b">!</text>
-                </g>
-              </g>
+            <g id="petBodyAnim"></g>
+            <g id="needBubble" transform="translate(66, -112)" style="display:none;">
+              <circle cx="-22" cy="30" r="5" fill="#ffffff" stroke="#1e293b" stroke-width="2.5" />
+              <circle cx="0" cy="0" r="27" fill="#ffffff" stroke="#1e293b" stroke-width="3" />
+              <text id="needIcon" x="0" y="11" text-anchor="middle" font-size="30"></text>
             </g>
           </g>
 
@@ -787,167 +219,121 @@
           <g id="fxLayer"></g>
           <rect id="nightShade" class="night-shade" x="0" y="0" width="760" height="440" fill="#0f172a" opacity="0" pointer-events="none" />
         </svg>
-      </div>
-
-      <!-- Mini-Game Motion Launcher -->
-      <div class="mg-bar">
-        <div>
-          <div class="mg-bar-title">🎮 Mini-Game Motion (Cari Koin & Bond)</div>
-          <div class="mg-bar-hint">Main pakai sensor HP, atau uji langsung dengan keyboard laptop (A/D atau Panah + Spasi).</div>
         </div>
-        <div class="quick-actions">
-          <button class="btn-mg catch" id="btnStartCatch">
-            <span>🍎 Tangkap Camilan</span>
-            <small id="recCatch">Gyro/Tilt • Rekor: 0</small>
-          </button>
-          <button class="btn-mg bubble" id="btnStartBubble">
-            <span>🫧 Gelembung Raksasa</span>
-            <small id="recBubble">Goyang HP • Rekor: 0</small>
-          </button>
+        <div id="careBar"></div>
+        <div class="fs-tools">
+          <span id="fsCoins"></span>
+          <button id="fsCatch">🍎 Tangkap</button>
+          <button id="fsBubble">🫧 Gelembung</button>
+          <button id="fsShop">🛍️ Toko</button>
+          <button id="fsExit">✖ Keluar</button>
         </div>
       </div>
 
-      <div class="quick-bar">
-        <span style="font-size:0.78rem;color:#64748b;font-weight:700;">Perawatan cepat di laptop:</span>
-        <div class="quick-actions">
-          <button class="btn-action" data-act="feed">🍎 Makan</button>
-          <button class="btn-action" data-act="clean">🧼 Bersih</button>
-          <button class="btn-action" data-act="play">⚽ Bola</button>
-          <button class="btn-action" data-act="heal">💊 Obat</button>
-          <button class="btn-action" data-act="sleep">🌙 Tidur</button>
-        </div>
+      <div class="play-row">
+        <button class="play-card catch" id="btnStartCatch"><span>🍎</span><span>Tangkap Camilan<small id="recCatch"></small></span></button>
+        <button class="play-card bubble" id="btnStartBubble"><span>🫧</span><span>Gelembung Raksasa<small id="recBubble"></small></span></button>
+        <button class="play-card shop" id="btnShop"><span>🛍️</span><span>Toko</span></button>
+        <button class="play-card home" id="btnDaycare"><span>🏠</span><span id="daycareLabel">Titipkan</span></button>
       </div>
+    </main>
 
-      <!-- Co-Parenting Dashboard + Log -->
-      <div class="bottom-grid">
-        <div class="card">
-          <div class="card-head">
-            <h3>💕 Kerja Sama Co-Parenting</h3>
-            <span class="bond-pill" id="bondBadge">Lv. 1 • 0 Kombo</span>
-          </div>
-          <div class="bond-track"><div class="bond-fill" id="bondFill"></div></div>
-
-          <div class="parents-row">
-            <div class="parent-card s1">
-              <div class="p-top">
-                <span class="p-title" id="p1Title">Ayah</span>
-                <button class="btn-kick" id="kick1" style="display:none;">Lepas</button>
-              </div>
-              <div class="p-status" id="p1Online">Menunggu HP...</div>
-              <div class="p-meta" id="p1Meta">0 aksi • 0 kombo</div>
-            </div>
-
-            <div class="parent-card s2">
-              <div class="p-top">
-                <span class="p-title" id="p2Title">Bunda</span>
-                <button class="btn-kick" id="kick2" style="display:none;">Lepas</button>
-              </div>
-              <div class="p-status" id="p2Online">Menunggu HP...</div>
-              <div class="p-meta" id="p2Meta">0 aksi • 0 kombo</div>
-            </div>
-          </div>
-
-          <div class="share-bar">
-            <div class="share-s1" id="shareS1" style="width:50%;"></div>
-            <div class="share-s2" id="shareS2" style="width:50%;"></div>
-          </div>
-          <div class="share-labels">
-            <span id="shareL1">Porsi: 50%</span>
-            <span id="shareL2">Porsi: 50%</span>
-          </div>
-
-          <div class="card-head" style="margin-bottom:6px;">
-            <h3>🎯 Misi Bersama (+Koin)</h3>
-            <button class="btn-sm" id="btnResetMission" style="font-size:0.7rem;padding:2px 8px;">Reset</button>
-          </div>
-          <div class="missions">
-            <div class="mission-item" id="mFeedBoth"><span>🍎 Beri makan berdua</span><span id="mFeedVal">0/2</span></div>
-            <div class="mission-item" id="mPlayPass"><span>⚽ Operan bola kompak</span><span id="mPassVal">0/2</span></div>
-            <div class="mission-item" id="mComboTwice"><span>💕 Kombo perawatan</span><span id="mComboVal">0/2</span></div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-head"><h3>📝 Aktivitas Bersama</h3></div>
-          <ul class="log-list" id="logList"></ul>
-        </div>
-      </div>
-    </div>
-
-    <!-- Sidebar -->
     <aside class="sidebar">
-      <div class="card">
-        <h3>📱 Scan 2 HP (Wi-Fi Lokal)</h3>
+      <details class="card" id="qrCard" open>
+        <summary>📱 Main pakai HP</summary>
         <div class="qr-wrap">
-          <img id="qrImg" alt="QR Code Controller HP" style="display:none;" />
-          <div id="qrHint" style="font-size:0.78rem;color:#64748b;">Memuat QR Code...</div>
-          <div class="qr-url" id="qrUrl">-</div>
-          <div class="qr-warn" id="qrWarn" style="display:none;">
-            Mau main dengan goyang dan miringkan HP? Tekan <strong>Aktifkan Sensor</strong> di HP, lalu ikuti petunjuknya.
-          </div>
+          <img id="qrImg" alt="QR Code untuk membuka controller di HP" style="display:none;" />
+          <div id="qrHint">Memuat QR Code...</div>
+          <div>Arahkan kamera HP ke kotak ini.</div>
+          <div class="qr-url" id="qrUrl"></div>
         </div>
-      </div>
+      </details>
 
-      <div class="card">
+      <section class="card">
         <div class="pet-head">
           <span class="pet-title" id="petName">Chippy</span>
           <span class="stage-pill" id="petStage">Telur</span>
         </div>
-        <div class="meta-row">
-          <span id="petAge">Umur: 0d</span>
-          <span id="careLabel">Perawatan: 75%</span>
-        </div>
-        <div class="meta-row" style="margin-bottom:2px;">
-          <span id="evoText">Menuju menetas</span>
-          <span id="evoPct">0%</span>
-        </div>
-        <div class="evo-bar"><div class="evo-fill" id="evoFill"></div></div>
-      </div>
+        <div class="track"><i id="evoFill"></i></div>
+        <div id="evoText"></div>
+      </section>
 
-      <div class="card">
-        <h3>🏠 Penitipan</h3>
-        <p class="daycare-status" id="daycareStatus">Titipkan saat kalian sibuk. Stat dijeda sampai dijemput.</p>
-        <button class="btn-daycare" id="btnDaycare">🏠 Titipkan</button>
-        <label class="daycare-policy">Saat laptop dimatikan
-          <select id="offlinePolicy">
-            <option value="safe">Penitipan Aman (stat utuh)</option>
-            <option value="light">Simulasi Ringan (turun perlahan)</option>
-          </select>
-        </label>
-      </div>
-
-      <div class="card">
-        <h3>📊 Statistik</h3>
-        <div class="stat-row">
-          <div class="stat-label"><span>🍎 Kenyang</span><span id="vHunger">0%</span></div>
-          <div class="track"><div class="fill" id="bHunger" style="background:#f59e0b;"></div></div>
+      <section class="card">
+        <h2>🎯 Misi hari ini</h2>
+        <div class="missions">
+          <div class="mission-item" id="mFeedBoth"><span>🍎 Beri makan berdua</span><span id="mFeedVal">0/2</span></div>
+          <div class="mission-item" id="mPlayPass"><span>⚽ Oper bola</span><span id="mPassVal">0/2</span></div>
+          <div class="mission-item" id="mComboTwice"><span>💕 Rawat bergantian</span><span id="mComboVal">0/2</span></div>
         </div>
-        <div class="stat-row">
-          <div class="stat-label"><span>😊 Bahagia</span><span id="vHappy">0%</span></div>
-          <div class="track"><div class="fill" id="bHappy" style="background:#f43f5e;"></div></div>
-        </div>
-        <div class="stat-row">
-          <div class="stat-label"><span>🧼 Bersih</span><span id="vClean">0%</span></div>
-          <div class="track"><div class="fill" id="bClean" style="background:#14b8a6;"></div></div>
-        </div>
-        <div class="stat-row">
-          <div class="stat-label"><span>⚡ Energi</span><span id="vEnergy">0%</span></div>
-          <div class="track"><div class="fill" id="bEnergy" style="background:#0ea5e9;"></div></div>
-        </div>
-        <div class="stat-row">
-          <div class="stat-label"><span>🛡️ Disiplin</span><span id="vDisc">0%</span></div>
-          <div class="track"><div class="fill" id="bDisc" style="background:#8b5cf6;"></div></div>
-        </div>
-      </div>
+        <div class="row"><strong>Kekompakan</strong><span id="bondBadge">Level 1</span></div>
+        <div class="track bond"><i id="bondFill"></i></div>
+      </section>
     </aside>
+
+    <details class="card grownups">
+      <summary>Catatan untuk orang tua</summary>
+      <div class="grownups-grid">
+        <div>
+          <h3>Pengasuh</h3>
+          <div class="parents-row">
+            <div class="parent-card">
+              <div class="row"><span class="p-title" id="p1Title">Ayah</span><button class="btn-kick" id="kick1" style="display:none;">Lepas</button></div>
+              <div class="p-status" id="p1Online"></div>
+              <div class="p-meta" id="p1Meta"></div>
+            </div>
+            <div class="parent-card">
+              <div class="row"><span class="p-title" id="p2Title">Bunda</span><button class="btn-kick" id="kick2" style="display:none;">Lepas</button></div>
+              <div class="p-status" id="p2Online"></div>
+              <div class="p-meta" id="p2Meta"></div>
+            </div>
+          </div>
+          <div class="share-bar"><div class="share-s1" id="shareS1"></div><div class="share-s2" id="shareS2"></div></div>
+          <div class="row"><span id="shareL1"></span><span id="shareL2"></span></div>
+          <p id="petFacts" style="margin-top:10px;"></p>
+        </div>
+        <div>
+          <h3>Aktivitas terakhir</h3>
+          <ul class="log-list" id="logList"></ul>
+        </div>
+      </div>
+    </details>
   </div>
+
+  <dialog class="shop-dialog" id="settingsDialog" aria-label="Pengaturan" style="width:min(480px, calc(100vw - 20px));">
+    <div class="shop-head"><div class="shop-head-row"><h2>⚙️ Pengaturan</h2><button class="shop-close" id="btnCloseSettings">Tutup</button></div></div>
+    <div class="settings">
+      <form id="renameForm">
+        <label for="nameField">Nama peliharaan</label>
+        <div class="row"><input id="nameField" maxlength="14" autocomplete="off" /><button class="btn-main">Simpan</button></div>
+      </form>
+      <div>
+        <label for="speedField">Kecepatan waktu</label>
+        <select id="speedField"><option value="normal">Santai, untuk sehari-hari</option><option value="demo">Demo Cepat, untuk mencoba-coba</option></select>
+      </div>
+      <div>
+        <label for="offlinePolicy">Saat laptop dimatikan</label>
+        <select id="offlinePolicy"><option value="safe">Penitipan Aman (kondisi tidak berubah)</option><option value="light">Simulasi Ringan (turun perlahan)</option></select>
+      </div>
+      <div class="row"><p>Ulangi misi hari ini. Hadiah tetap sekali sehari.</p><button class="tool" id="btnResetMission">Ulangi misi</button></div>
+      <div>
+        <button class="btn-danger" id="btnReset" style="width:100%;"><span>Tahan untuk mulai dari telur baru</span></button>
+        <p style="margin-top:6px;">Koin, rekor, dan barang toko tetap tersimpan.</p>
+      </div>
+    </div>
+  </dialog>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/shop.js"></script>
+  <script src="/chippy.js"></script>
   <script src="/audio.js"></script>
   <script>
     const socket = io();
     const $ = (id) => document.getElementById(id);
+    $("petBodyAnim").innerHTML = CHIPPY_ART;
+    const careBar = createCareBar($("careBar"), (action) => {
+      if (action === "warm") socket.emit("petStroke");
+      else socket.emit("petAction", { action });
+    });
 
     let pet = null;
     let currentSlots = { 1: null, 2: null };
@@ -986,14 +372,14 @@
     function renderSoundButtons() {
       // Browser baru mengizinkan suara setelah halaman diklik sekali
       const locked = !audioCtx || audioCtx.state !== "running";
-      $("btnMusic").textContent = !musicOn ? "🎵 Musik mati" : locked ? "🎵 Klik untuk musik" : "🎵 Musik";
+      $("btnMusic").textContent = !musicOn ? "🎵 Musik mati" : locked ? "🎵 Nyalakan musik" : "🎵 Musik";
       $("btnSound").textContent = soundOn ? "🔊 Efek" : "🔇 Efek mati";
     }
 
     // Memilih lagu sesuai keadaan: mini-game, tidur, dititipkan, atau siang (mengikuti tema kamar)
     function updateMusic() {
       if (!audio || !pet) return;
-      if (!musicOn || document.hidden) return audio.stop();
+      if (!musicOn || document.hidden || mgState.countdown > 0) return audio.stop();
       if (mgState.active) {
         audio.play(mgState.type);
         audio.setBrightness(mgState.type === "bubble" ? 0.45 + (mgState.progress / 100) * 0.55 : 1);
@@ -1079,19 +465,20 @@
         const info = currentSlots[n];
         const topDot = $(`topDot${n}`);
         const topName = $(`topName${n}`);
+        $(`topChip${n}`).hidden = !info;
         const statusEl = $(`p${n}Online`);
         const kickBtn = $(`kick${n}`);
 
         if (info) {
           topDot.className = `dot p${n}`;
           topName.textContent = info.name;
-          statusEl.textContent = "● Online di Wi-Fi";
+          statusEl.textContent = "Terhubung";
           statusEl.className = "p-status online";
           kickBtn.style.display = "inline-block";
         } else {
           topDot.className = "dot";
-          topName.textContent = `Slot ${n} Kosong`;
-          statusEl.textContent = "Menunggu scan HP...";
+          topName.textContent = "Belum ada";
+          statusEl.textContent = "Belum terhubung";
           statusEl.className = "p-status";
           kickBtn.style.display = "none";
         }
@@ -1103,6 +490,7 @@
       const resModal = $("mgResult");
       const bubbleGroup = $("mgBubbleGroup");
       $("roomCard").classList.toggle("playing", mgState.active);
+      $("mgCountdown").classList.toggle("show", mgState.active && mgState.countdown > 0);
 
       if (mgState.active) {
         lastMgType = mgState.type;
@@ -1110,19 +498,21 @@
         resModal.classList.remove("show");
         $("ballObj").style.display = "none";
 
+        $("mgCountNum").textContent = mgState.countdown;
+        $("mgCountText").textContent = mgState.type === "catch"
+          ? "Tangkap 🍎 🍓 ⭐, hindari 💩"
+          : "Goyang HP atau ketuk cepat!";
         if (mgState.type === "catch") {
-          $("mgTitlePill").textContent = "🍎 Tangkap Camilan";
-          $("mgScorePill").textContent = `Skor: ${mgState.score}${mgState.streak >= 3 ? ` (🔥x${mgState.streak})` : ""}`;
+          $("mgScorePill").textContent = `⭐ ${mgState.score}${mgState.streak >= 3 ? `  🔥${mgState.streak}` : ""}`;
           $("mgBoostPill").style.display = "none";
           bubbleGroup.style.display = "none";
         } else {
-          $("mgTitlePill").textContent = "🫧 Gelembung Raksasa";
-          $("mgScorePill").textContent = `Ukuran: ${mgState.progress}%`;
-          $("mgBoostPill").style.display = mgState.coopBoost ? "inline-flex" : "none";
+          $("mgScorePill").textContent = `🫧 ${mgState.progress}%`;
+          $("mgBoostPill").style.display = mgState.coopBoost ? "" : "none";
           bubbleGroup.style.display = "";
           $("mgItemsLayer").innerHTML = "";
         }
-        $("mgTimePill").textContent = `⏱️ ${mgState.timeLeft.toFixed(1)}s`;
+        $("mgTimePill").textContent = `⏱️ ${Math.ceil(mgState.timeLeft)}`;
       } else {
         hud.classList.remove("show");
         bubbleGroup.style.display = "none";
@@ -1142,8 +532,8 @@
             s.textContent = text;
             wrap.appendChild(s);
           };
-          addChip(`🪙 +${r.coins} Koin`);
-          if (r.bond > 0) addChip(`💕 +${r.bond} Bond`, "bond");
+          addChip(`🪙 +${r.coins}`);
+          if (r.bond > 0) addChip(`💕 +${r.bond}`, "bond");
           if (r.isNewRecord) addChip("🏆 Rekor Baru!", "rec");
           resModal.classList.add("show");
         } else {
@@ -1152,7 +542,6 @@
       }
     }
 
-    const FS_ICONS = { hunger: "🍎", happiness: "😊", cleanliness: "🧼", energy: "⚡" };
     let shownTheme = null;
     function renderTheme(id) {
       if (id === shownTheme) return;
@@ -1169,14 +558,15 @@
       $("themeDecor").innerHTML = t.decor;
     }
 
-    const shownWear = {};
-    function renderAccessories(equipped) {
-      [["head", "wearHead"], ["face", "wearFace"], ["neck", "wearNeck"]].forEach(([slot, el]) => {
-        const id = equipped[slot] || "";
-        if (shownWear[slot] === id) return;
-        shownWear[slot] = id;
-        $(el).innerHTML = ACCESSORY_ART[id] || "";
-      });
+    // Tidak menimpa pilihan yang sedang diubah pengguna
+    function syncField(id, value) {
+      if (document.activeElement !== $(id)) $(id).value = value;
+    }
+
+    function renderNeed(state) {
+      const need = chippyNeed(state);
+      $("needBubble").style.display = need && !mgState.active ? "" : "none";
+      if (need) $("needIcon").textContent = need.icon;
     }
 
     function renderDaycare(state) {
@@ -1185,12 +575,11 @@
         ? new Date(dc.since).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
         : "";
       $("daycareBanner").classList.toggle("show", dc.active);
-      $("daycareText").textContent = `🏠 ${state.name} di Penitipan sejak ${since}`;
-      $("daycareStatus").textContent = dc.active
-        ? `Dititipkan sejak ${since}. Semua stat dijeda.`
-        : "Titipkan saat kalian sibuk. Stat dijeda sampai dijemput.";
-      $("btnDaycare").textContent = dc.active ? "👋 Jemput" : "🏠 Titipkan";
-      if (document.activeElement !== $("offlinePolicy")) $("offlinePolicy").value = state.offlinePolicy || "safe";
+      $("daycareText").textContent = `🏠 ${state.name} dititipkan sejak ${since}`;
+      $("daycareLabel").textContent = dc.active ? "Jemput" : "Titipkan";
+      $("btnDaycare").firstElementChild.textContent = dc.active ? "👋" : "🏠";
+      syncField("offlinePolicy", state.offlinePolicy);
+      syncField("speedField", state.speedMode);
       $("petRoot").style.display = dc.active ? "none" : "";
       $("housePeek").style.display = dc.active && state.stage !== "egg" ? "" : "none";
     }
@@ -1198,59 +587,43 @@
     function renderUI(state) {
       pet = state;
       renderDaycare(state);
-      document.querySelectorAll(".fs-pill[data-stat]").forEach((el) => {
-        const v = state.stats[el.dataset.stat];
-        el.textContent = `${FS_ICONS[el.dataset.stat]} ${v}%`;
-        el.classList.toggle("low", v <= 25);
-      });
       $("fsCoins").textContent = `🪙 ${state.coins}`;
+      careBar.update(state);
+      renderNeed(state);
+      paintChippy(state);
       renderTheme(state.shop.theme);
       updateMusic();
-      renderAccessories(state.shop.equipped);
       $("petName").textContent = state.name;
-      $("coinChip").textContent = `🪙 ${state.coins || 0} Koin`;
-      $("recCatch").textContent = `Gyro/Tilt • Rekor: ${state.highScores?.catch || 0}`;
-      $("recBubble").textContent = `Goyang HP • Rekor: ${state.highScores?.bubble || 0}`;
+      $("coinChip").textContent = `🪙 ${state.coins}`;
+      $("recCatch").textContent = `Rekor: ${state.highScores.catch}`;
+      $("recBubble").textContent = `Rekor: ${state.highScores.bubble}`;
 
       const stageNames = {
         egg: "Telur",
         baby: "Bayi",
         teen: "Remaja",
-        adult: state.evolutionPath === "angel" ? "Dewasa (Bersayap)" : "Dewasa (Santai)",
+        adult: state.evolutionPath === "angel" ? "Bersayap" : "Dewasa",
       };
       $("petStage").textContent = stageNames[state.stage] || state.stage;
-      $("petAge").textContent = `Umur: ${formatAge(state.ageSeconds)}`;
-      $("careLabel").textContent = `Perawatan: ${state.careScore}%`;
+      $("petFacts").textContent = `Umur ${formatAge(state.ageSeconds)}, disiplin ${state.stats.discipline}%, rata-rata perawatan ${state.careScore}%`;
 
       let pct = 100;
-      let evoLabel = "Evolusi maksimal!";
+      let evoLabel = "Sudah tumbuh besar!";
       if (state.stage === "egg") {
         pct = state.eggProgress;
-        evoLabel = "Menuju menetas";
+        evoLabel = "Sebentar lagi menetas";
       } else if (state.stage === "baby") {
         pct = Math.min(100, Math.round((state.simAge / 600) * 100));
-        evoLabel = "Menuju Remaja";
+        evoLabel = "Tumbuh menjadi remaja";
       } else if (state.stage === "teen") {
         pct = Math.min(100, Math.round(((state.simAge - 600) / 1200) * 100));
-        evoLabel = "Menuju Dewasa";
+        evoLabel = "Tumbuh menjadi dewasa";
       }
       $("evoText").textContent = evoLabel;
-      $("evoPct").textContent = `${pct}%`;
       $("evoFill").style.width = `${pct}%`;
 
-      [
-        ["Hunger", state.stats.hunger],
-        ["Happy", state.stats.happiness],
-        ["Clean", state.stats.cleanliness],
-        ["Energy", state.stats.energy],
-        ["Disc", state.stats.discipline],
-      ].forEach(([k, v]) => {
-        $(`v${k}`).textContent = `${v}%`;
-        $(`b${k}`).style.width = `${v}%`;
-      });
-
       if (state.coop) {
-        $("bondBadge").textContent = `Lv. ${state.coop.bondLevel} • ${state.coop.combos} Kombo`;
+        $("bondBadge").textContent = `Level ${state.coop.bondLevel}`;
         $("bondFill").style.width = `${state.coop.bondPct}%`;
 
         const s1 = state.coop.statsBySlot?.[1] || { name: "Ayah", actions: 0, combos: 0 };
@@ -1271,13 +644,13 @@
         const m = state.coop.missions;
         if (m) {
           const feedCnt = (m.feedBoth.slot1 ? 1 : 0) + (m.feedBoth.slot2 ? 1 : 0);
-          $("mFeedVal").textContent = m.feedBoth.done ? "✓ Selesai" : `${feedCnt}/2`;
+          $("mFeedVal").textContent = m.feedBoth.done ? "✓" : `${feedCnt}/2`;
           $("mFeedBoth").classList.toggle("done", m.feedBoth.done);
 
-          $("mPassVal").textContent = m.playPass.done ? "✓ Selesai" : `${Math.min(m.playPass.count, m.playPass.target)}/${m.playPass.target}`;
+          $("mPassVal").textContent = m.playPass.done ? "✓" : `${Math.min(m.playPass.count, m.playPass.target)}/${m.playPass.target}`;
           $("mPlayPass").classList.toggle("done", m.playPass.done);
 
-          $("mComboVal").textContent = m.comboTwice.done ? "✓ Selesai" : `${Math.min(m.comboTwice.count, m.comboTwice.target)}/${m.comboTwice.target}`;
+          $("mComboVal").textContent = m.comboTwice.done ? "✓" : `${Math.min(m.comboTwice.count, m.comboTwice.target)}/${m.comboTwice.target}`;
           $("mComboTwice").classList.toggle("done", m.comboTwice.done);
         }
       }
@@ -1298,37 +671,12 @@
         ul.appendChild(li);
       });
 
-      $("btnSpeed").textContent = state.speedMode === "demo" ? "⚡ Demo Cepat" : "🐢 Santai (harian)";
-      document.querySelectorAll(".btn-action").forEach((b) => {
-        b.classList.toggle("active", b.dataset.act === state.activeMode);
-      });
-
       $("nightShade").setAttribute("opacity", state.isSleeping ? "0.42" : "0");
       const nightWindow = state.isSleeping || ROOM_THEMES[state.shop.theme]?.night;
       $("daySky").setAttribute("opacity", nightWindow ? "0" : "1");
       $("nightSky").setAttribute("opacity", nightWindow ? "1" : "0");
       $("winSkyRect").setAttribute("fill", nightWindow ? "url(#skyNight)" : "url(#skyDay)");
 
-      const isEgg = state.stage === "egg";
-      $("eggGroup").style.display = isEgg ? "" : "none";
-      $("creatureGroup").style.display = isEgg ? "none" : "";
-
-      if (isEgg) {
-        $("eggCrack1").setAttribute("opacity", state.eggProgress >= 35 ? "1" : "0");
-        $("eggCrack2").setAttribute("opacity", state.eggProgress >= 70 ? "1" : "0");
-      } else {
-        const scale = state.stage === "baby" ? 0.72 : state.stage === "teen" ? 0.92 : 1.05;
-        $("creatureGroup").setAttribute("transform", `scale(${scale})`);
-        $("earsGroup").setAttribute("opacity", state.stage === "baby" ? "0.3" : "1");
-        $("wingsGroup").setAttribute("opacity", state.stage === "adult" && state.evolutionPath === "angel" ? "1" : "0");
-        // Halo dan bando bawaan disembunyikan saat memakai topi agar tidak bertumpuk
-        const bareHead = state.stage === "adult" && !state.shop.equipped.head;
-        $("angelHalo").setAttribute("opacity", bareHead && state.evolutionPath === "angel" ? "1" : "0");
-        $("chillBand").setAttribute("opacity", bareHead && state.evolutionPath === "chill" ? "1" : "0");
-      }
-
-      $("sickMark").setAttribute("opacity", state.isSick ? "1" : "0");
-      $("callBubble").setAttribute("opacity", state.callActive ? "1" : "0");
       renderPoops(state.poopCount);
     }
 
@@ -1439,15 +787,11 @@
           (mgState.active && !mgState.stunned) ||
           (now < moodUntil && (moodOverride === "happy" || moodOverride === "eat")) ||
           pet.stats.happiness > 86;
-        $("eyesSleep").setAttribute("opacity", pet.isSleeping ? "1" : "0");
-        $("eyesHappy").setAttribute("opacity", !pet.isSleeping && happy ? "1" : "0");
-        $("eyesOpen").setAttribute("opacity", !pet.isSleeping && !happy ? "1" : "0");
-        $("mouthPath").setAttribute(
-          "d",
-          pet.isSick || pet.stats.hunger < 25 || (mgState.active && mgState.stunned)
-            ? "M -8 -14 Q 0 -22 8 -14"
-            : "M -8 -20 Q 0 -12 8 -20"
-        );
+        paintFace({
+          sleeping: pet.isSleeping,
+          happy,
+          sad: pet.isSick || pet.stats.hunger < 25 || (mgState.active && mgState.stunned),
+        });
       }
 
       if (pet?.isSleeping && !mgState.active && !pet.daycare?.active) {
@@ -1465,7 +809,10 @@
     socket.on("connect", () => socket.emit("registerHost"));
     socket.on("petState", renderUI);
     socket.on("slotsUpdate", (s) => {
+      const wasFull = currentSlots[1] && currentSlots[2];
       currentSlots = s || { 1: null, 2: null };
+      const isFull = currentSlots[1] && currentSlots[2];
+      if (Boolean(isFull) !== Boolean(wasFull)) $("qrCard").open = !isFull;
       renderSlots();
       if (pet) renderUI(pet);
     });
@@ -1477,8 +824,11 @@
     });
 
     socket.on("mgState", (next) => {
+      const before = mgState.countdown || 0;
       mgState = next || { active: false, type: null, items: [], result: null };
       mgUpdatedAt = performance.now();
+      if (mgState.active && mgState.countdown !== before) beep(mgState.countdown ? 523 : 1046, 0.16, "triangle", 0.09);
+      if (pet) renderNeed(pet);
       renderMinigameUI();
       updateMusic();
     });
@@ -1607,19 +957,6 @@
     });
     $("btnCloseRes").addEventListener("click", () => socket.emit("dismissMgResult"));
 
-    document.querySelectorAll(".btn-action").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        ensureAudio();
-        socket.emit("petAction", { action: btn.dataset.act });
-      });
-    });
-
-    const shop = createShop(socket);
-    $("btnShop").addEventListener("click", () => {
-      ensureAudio();
-      shop.open();
-    });
-
     // ---------- Layar Penuh ----------
     async function toggleFullscreen() {
       try {
@@ -1668,11 +1005,28 @@
 
     $("kick1").addEventListener("click", () => socket.emit("kickSlot", { slot: 1 }));
     $("kick2").addEventListener("click", () => socket.emit("kickSlot", { slot: 2 }));
-    $("btnResetMission").addEventListener("click", () => socket.emit("resetMissions"));
+    $("btnResetMission").addEventListener("click", () => {
+      socket.emit("resetMissions");
+      $("settingsDialog").close();
+      showToast("Misi diulang dari awal!");
+    });
 
-    $("btnSpeed").addEventListener("click", () => {
-      ensureAudio();
-      socket.emit("setSpeed", { speedMode: pet?.speedMode === "demo" ? "normal" : "demo" });
+    $("btnSettings").addEventListener("click", () => {
+      $("nameField").value = pet?.name || "";
+      $("settingsDialog").showModal();
+    });
+    $("btnCloseSettings").addEventListener("click", () => $("settingsDialog").close());
+    $("renameForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = $("nameField").value.trim();
+      if (!name) return;
+      socket.emit("renamePet", { name });
+      $("settingsDialog").close();
+      showToast(`Namanya sekarang ${name}!`);
+    });
+    $("speedField").addEventListener("change", (e) => {
+      socket.emit("setSpeed", { speedMode: e.target.value });
+      e.target.blur();
     });
     $("btnSound").addEventListener("click", () => {
       soundOn = !soundOn;
@@ -1688,12 +1042,26 @@
       renderSoundButtons();
     });
     renderSoundButtons();
-    $("btnRename").addEventListener("click", () => {
-      const next = prompt("Nama peliharaan:", pet?.name || "Chippy");
-      if (next && next.trim()) socket.emit("renamePet", { name: next.trim() });
+    // Mulai ulang harus ditahan 1,5 detik supaya tidak terpencet anak-anak
+    let holdTimer = null;
+    const stopHold = () => {
+      clearTimeout(holdTimer);
+      $("btnReset").classList.remove("holding");
+    };
+    const resetPet = () => {
+      stopHold();
+      socket.emit("resetPet");
+      $("settingsDialog").close();
+      showToast("Telur baru sudah datang!");
+    };
+    $("btnReset").addEventListener("pointerdown", () => {
+      $("btnReset").classList.add("holding");
+      holdTimer = setTimeout(resetPet, 1500);
     });
-    $("btnReset").addEventListener("click", () => {
-      if (confirm("Mulai ulang dengan telur baru? Koin, rekor, dan barang toko tetap tersimpan.")) socket.emit("resetPet");
+    ["pointerup", "pointerleave", "pointercancel"].forEach((type) => $("btnReset").addEventListener(type, stopHold));
+    $("btnReset").addEventListener("click", (e) => {
+      // Pengguna keyboard tidak bisa menahan, jadi diminta konfirmasi
+      if (e.detail === 0 && confirm("Mulai dari telur baru?")) resetPet();
     });
 
     // Keyboard fallback untuk menguji mini-game di laptop
@@ -1750,7 +1118,6 @@
         $("qrImg").style.display = "block";
         $("qrHint").style.display = "none";
         $("qrUrl").textContent = info.controllerUrl;
-        $("qrWarn").style.display = info.isSecureForMotion ? "none" : "block";
       } catch (e) {
         $("qrHint").textContent = "Jalankan via node server.js";
       }

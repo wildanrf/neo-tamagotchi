@@ -31,6 +31,7 @@ test("HP lewat HTTPS dan laptop lewat HTTP berada di permainan yang sama", async
   await send(`42${JSON.stringify(["startMinigame", { type: "bubble" }])}`);
   let progress = 0;
   host.on("mgState", (s) => { progress = Math.max(progress, s.progress); });
+  await wait(3300); // aba-aba 3-2-1
   for (let i = 0; i < 4; i++) {
     await send(`42${JSON.stringify(["motionShake", { intensity: 1.2 }])}`);
     await wait(130);

@@ -1,0 +1,177 @@
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+:root { --shell: #7dd3fc; --shell-edge: #0369a1; --brand: #0c4a6e; }
+body[data-slot="2"] { --shell: #fdba74; --shell-edge: #c2410c; --brand: #7c2d12; }
+body {
+  background: #17233a;
+  color: #f8fafc;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 10px 20px;
+  gap: 10px;
+  font-size: 1.05rem;
+  -webkit-user-select: none;
+  user-select: none;
+}
+button { cursor: pointer; border: none; font-weight: 700; color: inherit; touch-action: manipulation; }
+.hidden { display: none !important; }
+.wrap { width: 100%; max-width: 430px; }
+
+/* Masuk */
+.join { margin: auto; display: flex; flex-direction: column; gap: 12px; }
+.join h1 { font-size: 2.1rem; font-weight: 800; text-align: center; line-height: 1; }
+.join h2 { font-size: 1.3rem; font-weight: 700; margin-top: 8px; }
+.names { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.names button { background: #2b3b57; border-radius: 14px; min-height: 48px; font-size: 1.05rem; }
+.names button.picked { background: #facc15; color: #1e293b; }
+.join input { width: 100%; padding: 12px 16px; border-radius: 14px; border: 3px solid #475a7a; background: #ffffff; color: #1e293b; font-size: 1.25rem; font-weight: 700; -webkit-user-select: text; user-select: text; }
+.colors { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.slot-btn { min-height: 128px; border-radius: 26px; font-size: 1.5rem; line-height: 1.2; color: #ffffff; }
+.slot-btn small { display: block; font-size: 1rem; font-weight: 500; }
+.slot-btn.s1 { background: #0369a1; box-shadow: 0 6px 0 #0c4a6e; }
+.slot-btn.s2 { background: #c2410c; box-shadow: 0 6px 0 #7c2d12; }
+.slot-btn:disabled { opacity: 0.4; }
+.err-box { background: #7f1d1d; padding: 10px 14px; border-radius: 14px; display: none; }
+.status { text-align: center; font-size: 1rem; }
+
+/* Pesan melayang supaya tombol tidak bergeser saat pesan muncul */
+.banner {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 28px);
+  max-width: 410px;
+  background: #ffffff;
+  color: #1e293b;
+  border: 4px solid #db2777;
+  border-radius: 20px;
+  padding: 10px 16px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  z-index: 30;
+  pointer-events: none;
+  display: none;
+}
+
+/* Badan controller */
+.shell {
+  background: var(--shell);
+  border: 5px solid var(--shell-edge);
+  border-radius: 40px;
+  padding: 10px 12px 16px;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.shell-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; font-weight: 700; color: var(--brand); }
+.shell-head span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#connPill { background: #991b1b; color: #ffffff; padding: 1px 10px; border-radius: 99px; }
+.coins { font-variant-numeric: tabular-nums; }
+
+.touch-pad {
+  position: relative;
+  height: clamp(168px, 27svh, 250px);
+  border-radius: 26px;
+  background: #fef3c7;
+  overflow: hidden;
+  touch-action: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.touch-pad.night { background: #312e81; color: #ffffff; }
+.pad-title { font-size: 1.4rem; font-weight: 800; line-height: 1.15; padding-top: 8px; pointer-events: none; }
+.touch-pad.asking .pad-title { background: #ffffff; border: 3px solid var(--ink); border-radius: 99px; padding: 2px 18px 0; margin-top: 8px; }
+.pet-svg { flex: 1; min-height: 0; width: 100%; pointer-events: none; }
+.pet-svg.hop { animation: hop 0.5s ease-out 2; }
+@keyframes hop { 40% { transform: translateY(-14px); } }
+.pad-hint { font-size: 1rem; font-weight: 500; padding-bottom: 6px; pointer-events: none; text-align: center; line-height: 1.2; }
+.tilt-dot { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: var(--shell-edge); left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; opacity: 0; }
+.sensor-live .tilt-dot { opacity: 0.6; }
+.ripple { position: absolute; font-size: 1.8rem; pointer-events: none; animation: popUp 0.65s ease-out forwards; }
+@keyframes popUp { from { transform: translate(-50%, -50%) scale(0.7); opacity: 1; } to { transform: translate(-50%, -140%) scale(1.25); opacity: 0; } }
+
+/* Tombol perawatan: ikon di atas agar muat dan mudah ditekan jari kecil */
+#careBar { grid-template-columns: repeat(3, 1fr); }
+#careBar .care-btn { grid-template: "icon" auto "label" auto "meter" auto / minmax(0, 1fr); justify-items: center; row-gap: 2px; min-height: 96px; padding: 8px 10px; }
+#careBar .care-icon { font-size: 2.3rem; }
+#careBar .care-label { font-size: 1.2rem; }
+#careBar .care-meter { width: 100%; }
+#careBar:has(.warm:not([hidden])) .shop-cell { grid-column: 1 / -1; }
+#careBar .warm { min-height: 110px; }
+#careBar .care-btn.cursor { outline: 5px solid var(--shell-edge); outline-offset: 1px; }
+
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tile { display: flex; align-items: center; gap: 8px; min-height: 76px; padding: 8px 10px; border-radius: 22px; color: #ffffff; text-align: left; font-size: 1.15rem; line-height: 1.1; }
+.tile > span:first-child { font-size: 2.2rem; line-height: 1; }
+.tile small { display: block; font-size: 0.95rem; font-weight: 500; margin-top: 2px; }
+.tile.catch { background: #c2410c; box-shadow: 0 4px 0 #7c2d12; }
+.tile.bubble { background: #0369a1; box-shadow: 0 4px 0 #0c4a6e; }
+.tile:active { transform: translateY(4px); box-shadow: none; }
+.shop-cell { min-height: 96px; border-radius: 20px; background: #a21caf; border: 3px solid #701a75; box-shadow: 0 4px 0 #701a75; color: #ffffff; font-size: 1.2rem; line-height: 1.1; }
+.shop-cell span { display: block; font-size: 2.3rem; line-height: 1.1; }
+
+.sensor-btn { width: 100%; min-height: 54px; border-radius: 18px; background: #166534; font-size: 1.1rem; }
+.more { background: #22314d; border-radius: 20px; padding: 0 14px; }
+.more summary { min-height: 50px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+.more summary::after { content: "▾"; margin-left: auto; }
+.more[open] summary::after { content: "▴"; }
+.more-body { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; }
+.more-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.more button { min-height: 50px; border-radius: 14px; background: #3a4c6d; font-size: 1.05rem; padding: 6px 10px; }
+.more button:disabled { opacity: 0.45; }
+.more h3 { font-size: 1.05rem; }
+.more .home { background: #0f766e; }
+.sensor-msg { display: none; color: #fde68a; line-height: 1.3; text-align: center; }
+
+.secure-help { background: #ffffff; color: var(--ink); border-radius: 24px; padding: 18px; line-height: 1.35; }
+.secure-help h2 { font-size: 1.3rem; }
+.secure-help ul { margin: 8px 0 14px 20px; }
+.secure-help .more-grid button { min-height: 52px; border-radius: 16px; background: #166534; color: #ffffff; font-size: 1.1rem; }
+.secure-help .more-grid button + button { background: #475569; }
+
+/* Tombol klasik A/B/C (pilihan) */
+.abc-row { display: none; justify-content: center; gap: 24px; }
+.classic .abc-row { display: flex; }
+.abc-btn { width: 66px; height: 66px; border-radius: 50%; font-size: 1.3rem; line-height: 1; color: #ffffff; box-shadow: 0 5px 0 rgba(15, 23, 42, 0.35); }
+.abc-btn small { display: block; font-size: 0.78rem; }
+.btn-a { background: #b45309; }
+.btn-b { background: #0369a1; }
+.btn-c { background: #be123c; }
+
+/* Mini-game */
+.mg-panel { display: flex; flex-direction: column; gap: 10px; background: #ffffff; border-radius: 26px; padding: 12px; }
+.mg-meta { display: flex; justify-content: space-between; font-size: 1.45rem; font-weight: 800; font-variant-numeric: tabular-nums; padding: 0 6px; }
+.mg-ready { text-align: center; font-size: 1.15rem; font-weight: 700; line-height: 1.2; }
+.mg-steer-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.steer-btn, .mg-dash-btn, .mg-pump-btn { -webkit-touch-callout: none; touch-action: none; }
+.steer-btn { height: clamp(150px, 36svh, 320px); border-radius: 24px; background: #e0f2fe; border: 4px solid #0369a1; color: #0c4a6e; font-size: 1.3rem; }
+.steer-btn b { display: block; font-size: 4rem; line-height: 1; }
+.steer-btn.held { background: #38bdf8; }
+.mg-dash-btn { position: relative; overflow: hidden; border-radius: 22px; min-height: 84px; background: #c2410c; color: #ffffff; font-size: 1.5rem; line-height: 1.1; }
+.mg-dash-btn small { display: block; font-size: 1rem; font-weight: 500; }
+/* Tirai gelap menyusut selama Dash mengisi ulang */
+.mg-dash-btn::after { content: ""; position: absolute; inset: 0; background: rgba(15, 23, 42, 0.45); transform: scaleX(0); transform-origin: right; }
+.mg-dash-btn.cooling::after { animation: dashCool 1.4s linear; }
+@keyframes dashCool { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.mg-pump-btn { min-height: clamp(210px, 42svh, 340px); border-radius: 30px; background: #0369a1; color: #ffffff; font-size: 2rem; line-height: 1.15; }
+.mg-pump-btn:active { background: #0ea5e9; }
+.mg-pump-btn span { display: block; font-size: 5rem; line-height: 1.1; }
+.mg-prog-track { height: 24px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
+.mg-prog-fill { height: 100%; width: 0; background: #db2777; transition: width 0.08s linear; }
+.mg-quit-btn { background: #ffe4e6; color: #9f1239; border-radius: 16px; min-height: 50px; font-size: 1.1rem; }
+.mg-res-title { font-size: 1.6rem; font-weight: 800; text-align: center; line-height: 1.15; }
+.mg-res-sub { text-align: center; line-height: 1.3; }
+.mg-res-reward { font-size: 1.5rem; font-weight: 800; text-align: center; }
+.mg-res-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mg-res-row button { min-height: 76px; border-radius: 20px; font-size: 1.25rem; color: #ffffff; background: #0f766e; }
+.mg-res-row .close { background: #334155; }
+.mg-res-row button:disabled { opacity: 0.45; }
+/* Saat bermain, menu lain disembunyikan agar tidak salah tekan */
+.playing #careBar, .playing #homeMenu { display: none; }
+@media (prefers-reduced-motion: reduce) { .pet-svg.hop { animation: none; } }
+#homeMenu { display: flex; flex-direction: column; gap: 10px; }

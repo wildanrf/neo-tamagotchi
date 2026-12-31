@@ -467,9 +467,12 @@ function notifyPartner(actor, action, text) {
 }
 
 // ---------- Mini-Game Motion Engine (Server-Authoritative 20 Hz) ----------
+const MG_COUNTDOWN_MS = 3000;
+const mgCountingDown = () => Date.now() < mg.startsAt;
 const mg = {
   active: false,
   type: null,         // 'catch' | 'bubble'
+  startsAt: 0, // akhir aba-aba 3-2-1, memakai jam sebenarnya
   timeLeft: 0,
   duration: 0,
   score: 0,
@@ -496,6 +499,7 @@ function publicMgState() {
   return {
     active: mg.active,
     type: mg.type,
+    countdown: mg.active ? Math.max(0, Math.ceil((mg.startsAt - now) / 1000)) : 0,
     timeLeft: Number(mg.timeLeft.toFixed(1)),
     duration: mg.duration,
     score: Math.round(mg.score),
@@ -568,6 +572,7 @@ function startMinigame(type, actor) {
   mg.type = type;
   mg.duration = type === "catch" ? 25 : 15;
   mg.timeLeft = mg.duration;
+  mg.startsAt = Date.now() + MG_COUNTDOWN_MS;
   mg.score = 0;
   mg.progress = 0;
   mg.maxProgress = 0;
@@ -586,7 +591,7 @@ function startMinigame(type, actor) {
   mg.lastResult = null;
 
   pet.activeMode = "play";
-  const label = type === "catch" ? "Tangkap Camilan (Tilt)" : "Gelembung Raksasa (Goyang)";
+  const label = type === "catch" ? "Tangkap Camilan" : "Gelembung Raksasa";
   pushLog(`🎮 Memulai mini-game ${label}!`, actor);
   emitEvent("mgStart", { type, label });
   emitState();
@@ -716,6 +721,10 @@ function spawnCatchItem() {
 function stepMinigame() {
   if (!mg.active) return;
   const dt = 0.05;
+  if (mgCountingDown()) {
+    emitMgState();
+    return;
+  }
   const now = Date.now();
   mg.timeLeft = Math.max(0, mg.timeLeft - dt);
 
@@ -782,7 +791,7 @@ function stepMinigame() {
 }
 
 function handleMgDash(actor) {
-  if (!mg.active || mg.type !== "catch") return;
+  if (!mg.active || mg.type !== "catch" || mgCountingDown()) return;
   const now = Date.now();
   const key = actor?.slot ?? 0;
   const last = mg.dashCooldownByActor[key] || 0;
@@ -803,7 +812,7 @@ function handleMgDash(actor) {
 }
 
 function handleMgPump(actor, intensity = 1) {
-  if (!mg.active || mg.type !== "bubble") return;
+  if (!mg.active || mg.type !== "bubble" || mgCountingDown()) return;
   const now = Date.now();
   const slotKey = actor?.slot ?? 0;
   if (slotKey === 1 || slotKey === 2) mg.participants.add(slotKey);
