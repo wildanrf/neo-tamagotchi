@@ -313,6 +313,10 @@
       const away = Boolean(pet.daycare?.active);
       const happy = performance.now() < happyUntil || pet.stats.happiness > 86;
       paintChippy(pet);
+      // Chippy dewasa lebih besar, jadi bidang gambarnya ikut melebar agar telinga dan halo tidak terpotong
+      const grown = pet.stage === "adult";
+      $("touchPad").classList.toggle("grown", grown);
+      $("petSvg").setAttribute("viewBox", grown ? "-102 -152 204 180" : "-95 -118 190 146");
       if (pet.stage !== "egg") {
         paintFace({ sleeping: pet.isSleeping || away, happy, sad: pet.isSick || pet.stats.hunger < 25 });
       }

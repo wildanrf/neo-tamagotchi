@@ -593,6 +593,12 @@
       careBar.update(state);
       renderNeed(state);
       paintChippy(state);
+      // Bayangan, lingkaran Dash, dan balon kebutuhan mengikuti badan dewasa yang lebih besar
+      const grown = state.stage === "adult";
+      $("petShadow").setAttribute("rx", grown ? 58 : 46);
+      $("dashAura").setAttribute("r", grown ? 78 : 62);
+      $("dashAura").setAttribute("cy", grown ? -36 : -24);
+      $("needBubble").setAttribute("transform", grown ? "translate(88, -146)" : "translate(66, -112)");
       renderTheme(state.shop.theme);
       updateMusic();
       $("petName").textContent = state.name;
@@ -800,7 +806,7 @@
         zzzTimer += dt;
         if (zzzTimer > 1.8) {
           zzzTimer = 0;
-          spawnFx("Zzz", petX + 26, 250, 18, "#e0f2fe");
+          spawnFx("Zzz", petX + (pet.stage === "adult" ? 48 : 26), pet.stage === "adult" ? 225 : 250, 18, "#e0f2fe");
         }
       }
 

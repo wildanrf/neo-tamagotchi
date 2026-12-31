@@ -57,6 +57,9 @@ const CHIPPY_ART = `
 
 const setOpacity = (id, on) => document.getElementById(id).setAttribute("opacity", on ? "1" : "0");
 
+// Badan membesar di tiap tahap. lift menjaga telapak kaki dewasa tetap di lantai
+const BODY_SIZE = { baby: { scale: 0.72, lift: 0 }, teen: { scale: 0.92, lift: 0 }, adult: { scale: 1.3, lift: -5.5 } };
+
 // Bentuk badan: tahap umur, evolusi, aksesori, tanda sakit
 const shownWear = {};
 function paintChippy(state) {
@@ -69,8 +72,8 @@ function paintChippy(state) {
     setOpacity("eggCrack2", state.eggProgress >= 70);
     return;
   }
-  const scale = state.stage === "baby" ? 0.72 : state.stage === "teen" ? 0.92 : 1.05;
-  el("creatureGroup").setAttribute("transform", `scale(${scale})`);
+  const { scale, lift } = BODY_SIZE[state.stage];
+  el("creatureGroup").setAttribute("transform", `translate(0, ${lift}) scale(${scale})`);
   el("earsGroup").setAttribute("opacity", state.stage === "baby" ? "0.3" : "1");
   const adult = state.stage === "adult";
   // Halo dan bando bawaan disembunyikan saat memakai topi agar tidak bertumpuk

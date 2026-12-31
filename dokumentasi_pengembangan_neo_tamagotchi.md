@@ -62,7 +62,7 @@ neo-tamagotchi/
 
 ### Tahap 1 — Satu Peliharaan (Single Pet + Pocket Controller)
 Fokus membangun fondasi simulasi *virtual pet* dan interaksi *dual-screen*.
-* **Siklus Hidup & Evolusi:** `Telur` → `Bayi` → `Remaja` → `Dewasa` (bercabang menjadi **Chippy Bersayap** jika *Care Score* $\ge 60\%$, atau **Chippy Santai** jika $< 60\%$).
+* **Siklus Hidup & Evolusi:** `Telur` → `Bayi` → `Remaja` → `Dewasa` (bercabang menjadi **Chippy Bersayap** jika *Care Score* $\ge 60\%$, atau **Chippy Santai** jika $< 60\%$). Badannya membesar di tiap tahap: Bayi 0,72, Remaja 0,92, Dewasa 1,3 (`BODY_SIZE` di `public/chippy.js`). Ukuran ini hanya gambar; jangkauan tangkap di mini-game tetap sama.
 * **5 Statistik Utama:** Kenyang (*Hunger*), Bahagia (*Happiness*), Bersih (*Cleanliness*), Energi (*Energy*), dan Disiplin (*Discipline*).
 * **Mekanik Perawatan:** Memberi makan, membersihkan kotoran (maks. 3), main bola pantul, mengobati saat sakit, menjawab panggilan perhatian, serta mode tidur siang/malam.
 * **Mode Kecepatan:** **Demo Cepat** untuk pengujian evolusi dalam hitungan menit, dan **Santai (harian)** yang 100x lebih lambat: Kenyang penuh habis dalam ±4,5 jam dan Chippy dewasa ±5 jam setelah menetas.

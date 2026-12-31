@@ -83,6 +83,7 @@ button { cursor: pointer; border: none; font-weight: 700; color: inherit; touch-
   flex-direction: column;
   align-items: center;
 }
+.touch-pad.grown { height: clamp(196px, 31.2svh, 290px); }
 .touch-pad.night { background: #312e81; color: #ffffff; }
 .pad-title { font-size: 1.4rem; font-weight: 800; line-height: 1.15; padding-top: 8px; pointer-events: none; }
 .touch-pad.asking .pad-title { background: #ffffff; border: 3px solid var(--ink); border-radius: 99px; padding: 2px 18px 0; margin-top: 8px; }
