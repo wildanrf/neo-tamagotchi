@@ -969,6 +969,12 @@
       if (!resultLocked()) socket.emit("dismissMgResult");
     });
 
+    const shop = createShop(socket);
+    $("btnShop").addEventListener("click", () => {
+      ensureAudio();
+      shop.open();
+    });
+
     // ---------- Layar Penuh ----------
     async function toggleFullscreen() {
       try {
