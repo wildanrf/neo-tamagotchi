@@ -376,6 +376,7 @@
     }
     .launch-btn.catch { background: #ea580c; }
     .launch-btn.bubble { background: #0284c7; }
+    .launch-btn.shop { background: #a21caf; padding: 10px 6px; }
     .launch-btn.daycare { background: #0f766e; padding: 10px 6px; }
 
     .ping-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -420,6 +421,7 @@
       display: none;
     }
   </style>
+  <link rel="stylesheet" href="/shop.css" />
 </head>
 <body>
   <!-- Join View -->
@@ -522,9 +524,12 @@
     </div>
   </div>
 
-  <!-- Penitipan -->
+  <!-- Toko & Penitipan -->
   <div class="sub-bar hidden" id="daycareBar">
-    <button class="launch-btn daycare" id="phoneDaycareBtn">🏠 Titipkan</button>
+    <div class="mg-launch-grid">
+      <button class="launch-btn shop" id="phoneShopBtn">🛍️ Toko</button>
+      <button class="launch-btn daycare" id="phoneDaycareBtn">🏠 Titipkan</button>
+    </div>
   </div>
 
   <!-- Colek Pasangan -->
@@ -546,6 +551,7 @@
   <div class="tool-msg" id="sensorMsg"></div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="/shop.js"></script>
   <script>
     const socket = io();
     const $ = (id) => document.getElementById(id);
@@ -696,7 +702,14 @@
       updateCursorUI();
     }
 
+    const shop = createShop(socket);
+    $("phoneShopBtn").addEventListener("click", () => {
+      vibrate(14);
+      shop.open();
+    });
+
     function showJoinView() {
+      shop.close();
       mySlot = null;
       document.body.dataset.slot = "1";
       $("joinView").classList.remove("hidden");

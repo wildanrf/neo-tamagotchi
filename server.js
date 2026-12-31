@@ -6,6 +6,7 @@ const os = require("os");
 const express = require("express");
 const { Server } = require("socket.io");
 const QRCode = require("qrcode");
+const { CATALOG, findItem, createShopState, normalizeShop } = require("./catalog");
 
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.NEO_DATA_DIR || path.join(__dirname, "data");
@@ -166,6 +167,7 @@ function createInitialPet(name = "Chippy") {
     daycare: { active: false, reason: null, since: 0 }, // reason: 'manual' | 'idle'
     offlinePolicy: "safe", // 'safe' = stat utuh, 'light' = turun perlahan saat laptop mati
     lastSavedAt: 0,
+    shop: createShopState(),
     coop: createInitialCoop(),
     logs: [
       { ts: Date.now(), text: "Telur baru tiba di kamar!", actorSlot: 0, actorName: "Sistem", actorColor: "#14b8a6" },
@@ -210,6 +212,7 @@ function readSave(file) {
     daycare: { ...init.daycare, ...(parsed.daycare || {}) },
     offlinePolicy: parsed.offlinePolicy === "light" ? "light" : "safe",
     lastSavedAt: Number(parsed.lastSavedAt) || 0,
+    shop: normalizeShop(parsed.shop),
     coop: mergeCoop(parsed.coop),
     logs: Array.isArray(parsed.logs) ? parsed.logs : init.logs,
   };
@@ -398,6 +401,7 @@ function publicPetState() {
     speedMode: pet.speedMode,
     daycare: pet.daycare,
     offlinePolicy: pet.offlinePolicy,
+    shop: pet.shop,
     coop: {
       bond,
       bondLevel: Math.floor(bond / 100) + 1,
@@ -1270,9 +1274,68 @@ function performAction(action, actor) {
   }
 }
 
+// ---------- Toko ----------
+const notify = (socket, text) => socket.emit("petEvent", { type: "notice", text });
+
+function eatSnack(item, actor) {
+  resolveCall(7, actor);
+  for (const [key, amount] of Object.entries(item.effects)) {
+    pet.stats[key] = clamp(pet.stats[key] + amount);
+  }
+  pet.poopTimer -= 25;
+  recordCaregiverActivity(actor, "feeds", { actionName: "feed" });
+  emitEvent("feed", { amount: 1, icon: item.icon, byColor: actor.color, byName: actor.name });
+}
+
+function wearItem(item) {
+  if (item.type === "theme") pet.shop.theme = item.id;
+  else pet.shop.equipped[item.slot] = item.id;
+}
+
+function buyItem(socket, actor, item) {
+  if (mg.active) return notify(socket, "Selesaikan mini-game dulu, ya!");
+  if (pet.shop.owned.includes(item.id)) return notify(socket, `${item.name} sudah dimiliki.`);
+  if (pet.coins < item.price) return notify(socket, `Koin kurang ${item.price - Math.floor(pet.coins)} untuk ${item.name}.`);
+
+  if (item.type === "snack") {
+    // Tolak sebelum koin dipotong kalau camilannya tidak bisa atau percuma dimakan
+    if (blockedByDaycare(socket)) return;
+    if (pet.stage === "egg") return notify(socket, "Telur belum bisa makan camilan.");
+    if (pet.isSleeping) return notify(socket, `${pet.name} sedang tidur.`);
+    if (Object.keys(item.effects).every((key) => pet.stats[key] >= 99)) {
+      return notify(socket, `${pet.name} belum butuh ${item.name}.`);
+    }
+  }
+
+  pet.coins -= item.price;
+  if (item.type === "snack") {
+    eatSnack(item, actor);
+  } else {
+    pet.shop.owned.push(item.id);
+    wearItem(item);
+  }
+  const text = `membeli ${item.name} (-${item.price} Koin)`;
+  pushLog(`🛍️ ${text}`, actor);
+  notifyPartner(actor, "shop", `${actor.name} ${text}`);
+  emitEvent("shop", { text: `${actor.name} ${text}` });
+  savePet();
+  emitState();
+}
+
+function toggleWear(item) {
+  if (!pet.shop.owned.includes(item.id)) return;
+  const removing = item.type === "accessory" && pet.shop.equipped[item.slot] === item.id;
+  if (removing) pet.shop.equipped[item.slot] = null;
+  else wearItem(item);
+  emitEvent("shop", { text: `${item.name} ${removing ? "dilepas" : "dipakai"}.` });
+  savePet();
+  emitState();
+}
+
 // ---------- Socket.io ----------
 io.on("connection", (socket) => {
   onScreenConnected();
+  socket.emit("shopCatalog", CATALOG);
   socket.emit("petState", publicPetState());
   socket.emit("slotsUpdate", publicSlots());
   socket.emit("mgState", publicMgState());
@@ -1607,6 +1670,19 @@ io.on("connection", (socket) => {
     emitState();
   });
 
+  socket.on("shopBuy", ({ id } = {}) => {
+    const actor = resolveActor(socket);
+    const item = findItem(id);
+    if (!actor || !item || !allowAction(socket.id, "shop", 250)) return;
+    buyItem(socket, actor, item);
+  });
+
+  socket.on("shopWear", ({ id } = {}) => {
+    const item = findItem(id);
+    if (!resolveActor(socket) || !item || !allowAction(socket.id, "shop", 250)) return;
+    toggleWear(item);
+  });
+
   socket.on("setDaycare", ({ active } = {}) => {
     const actor = resolveActor(socket);
     if (!actor || typeof active !== "boolean") return;
@@ -1658,13 +1734,14 @@ io.on("connection", (socket) => {
   socket.on("resetPet", () => {
     if (!isHost()) return;
     if (mg.active) stopMinigame(true);
-    // Koin, rekor, pengaturan, dan klaim hadiah harian milik keluarga, bukan milik satu telur
+    // Koin, rekor, barang toko, pengaturan, dan klaim hadiah harian milik keluarga, bukan milik satu telur
     const prev = pet;
     pet = createInitialPet(prev.name);
     pet.coins = prev.coins;
     pet.highScores = prev.highScores;
     pet.speedMode = prev.speedMode;
     pet.offlinePolicy = prev.offlinePolicy;
+    pet.shop = prev.shop;
     pet.coop.dayKey = prev.coop.dayKey;
     pet.coop.missionRewards = prev.coop.missionRewards;
     if (slots[1]) pet.coop.statsBySlot[1].name = slots[1].name;
@@ -1701,7 +1778,7 @@ function shutdown() {
 ["SIGINT", "SIGTERM", "SIGHUP"].forEach((sig) => process.on(sig, shutdown));
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`\n=== Neo Tamagotchi Tahap 4 (Mode Penitipan) ===`);
+  console.log(`\n=== Neo Tamagotchi Tahap 5 (Toko & Dekorasi) ===`);
   console.log(`Layar Kamar (Host) : ${protocol}://localhost:${PORT}`);
   console.log(`Controller HP      : ${protocol}://${localIp}:${PORT}/controller.html`);
   if (!hasCert) {

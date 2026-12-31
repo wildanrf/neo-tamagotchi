@@ -454,6 +454,7 @@
       100% { transform: translateY(-70px) scale(1.2); opacity: 0; }
     }
   </style>
+  <link rel="stylesheet" href="/shop.css" />
 </head>
 <body>
   <div class="app">
@@ -465,6 +466,7 @@
         </div>
         <div class="top-chips">
           <span class="chip coin" id="coinChip">🪙 0 Koin</span>
+          <button class="btn-sm" id="btnShop">🛍️ Toko</button>
           <span class="chip"><span class="dot" id="topDot1"></span><span id="topName1">Slot 1</span></span>
           <span class="chip"><span class="dot" id="topDot2"></span><span id="topName2">Slot 2</span></span>
           <button class="btn-sm" id="btnSpeed">⚡ Demo Cepat</button>
@@ -536,7 +538,7 @@
           </defs>
 
           <rect x="0" y="0" width="760" height="290" fill="url(#wallDay)" />
-          <g fill="#f59e0b" opacity="0.06">
+          <g id="wallStripes" fill="#f59e0b" opacity="0.06">
             <rect x="40" y="0" width="24" height="290" />
             <rect x="120" y="0" width="24" height="290" />
             <rect x="200" y="0" width="24" height="290" />
@@ -549,13 +551,14 @@
           </g>
 
           <rect x="0" y="290" width="760" height="150" fill="url(#floorDay)" />
-          <g stroke="#a16207" stroke-width="2" opacity="0.28">
+          <g id="floorPlanks" stroke="#a16207" stroke-width="2" opacity="0.28">
             <line x1="0" y1="322" x2="760" y2="322" />
             <line x1="0" y1="358" x2="760" y2="358" />
             <line x1="0" y1="398" x2="760" y2="398" />
           </g>
-          <rect x="0" y="282" width="760" height="14" fill="#d97706" />
-          <ellipse cx="380" cy="368" rx="175" ry="38" fill="#fef3c7" stroke="#f59e0b" stroke-width="4" opacity="0.92" />
+          <rect id="baseboard" x="0" y="282" width="760" height="14" fill="#d97706" />
+          <g id="themeDecor"></g>
+          <ellipse id="rug" cx="380" cy="368" rx="175" ry="38" fill="#fef3c7" stroke="#f59e0b" stroke-width="4" opacity="0.92" />
 
           <!-- Window -->
           <g transform="translate(215, 42)">
@@ -691,6 +694,9 @@
                 <path id="mouthPath" d="M -8 -20 Q 0 -12 8 -20" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round" />
                 <ellipse cx="-44" cy="-16" rx="10" ry="16" transform="rotate(24 -44 -16)" fill="#5eead4" stroke="#0f766e" stroke-width="3" />
                 <ellipse cx="44" cy="-16" rx="10" ry="16" transform="rotate(-24 44 -16)" fill="#5eead4" stroke="#0f766e" stroke-width="3" />
+                <g id="wearNeck"></g>
+                <g id="wearFace"></g>
+                <g id="wearHead"></g>
                 <text id="sickMark" x="34" y="-66" font-size="22" opacity="0">🤒</text>
                 <text id="dizzyMark" x="0" y="-108" text-anchor="middle" font-size="22" opacity="0">💫</text>
                 <g id="callBubble" opacity="0" transform="translate(36, -90)">
@@ -877,6 +883,7 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="/shop.js"></script>
   <script>
     const socket = io();
     const $ = (id) => document.getElementById(id);
@@ -1056,6 +1063,32 @@
       }
     }
 
+    let shownTheme = null;
+    function renderTheme(id) {
+      if (id === shownTheme) return;
+      shownTheme = id;
+      const t = ROOM_THEMES[id] || ROOM_THEMES.sunny;
+      [["wallDay", t.wall], ["floorDay", t.floor], ["skyDay", t.sky]].forEach(([grad, colors]) => {
+        document.querySelectorAll(`#${grad} stop`).forEach((s, i) => s.setAttribute("stop-color", colors[i]));
+      });
+      $("wallStripes").setAttribute("fill", t.stripe);
+      $("baseboard").setAttribute("fill", t.base);
+      $("floorPlanks").setAttribute("stroke", t.plank);
+      $("rug").setAttribute("fill", t.rug[0]);
+      $("rug").setAttribute("stroke", t.rug[1]);
+      $("themeDecor").innerHTML = t.decor;
+    }
+
+    const shownWear = {};
+    function renderAccessories(equipped) {
+      [["head", "wearHead"], ["face", "wearFace"], ["neck", "wearNeck"]].forEach(([slot, el]) => {
+        const id = equipped[slot] || "";
+        if (shownWear[slot] === id) return;
+        shownWear[slot] = id;
+        $(el).innerHTML = ACCESSORY_ART[id] || "";
+      });
+    }
+
     function renderDaycare(state) {
       const dc = state.daycare || { active: false };
       const since = dc.active
@@ -1075,6 +1108,8 @@
     function renderUI(state) {
       pet = state;
       renderDaycare(state);
+      renderTheme(state.shop.theme);
+      renderAccessories(state.shop.equipped);
       $("petName").textContent = state.name;
       $("coinChip").textContent = `🪙 ${state.coins || 0} Koin`;
       $("recCatch").textContent = `Gyro/Tilt • Rekor: ${state.highScores?.catch || 0}`;
@@ -1172,9 +1207,10 @@
       });
 
       $("nightShade").setAttribute("opacity", state.isSleeping ? "0.42" : "0");
-      $("daySky").setAttribute("opacity", state.isSleeping ? "0" : "1");
-      $("nightSky").setAttribute("opacity", state.isSleeping ? "1" : "0");
-      $("winSkyRect").setAttribute("fill", state.isSleeping ? "url(#skyNight)" : "url(#skyDay)");
+      const nightWindow = state.isSleeping || ROOM_THEMES[state.shop.theme]?.night;
+      $("daySky").setAttribute("opacity", nightWindow ? "0" : "1");
+      $("nightSky").setAttribute("opacity", nightWindow ? "1" : "0");
+      $("winSkyRect").setAttribute("fill", nightWindow ? "url(#skyNight)" : "url(#skyDay)");
 
       const isEgg = state.stage === "egg";
       $("eggGroup").style.display = isEgg ? "" : "none";
@@ -1188,8 +1224,10 @@
         $("creatureGroup").setAttribute("transform", `scale(${scale})`);
         $("earsGroup").setAttribute("opacity", state.stage === "baby" ? "0.3" : "1");
         $("wingsGroup").setAttribute("opacity", state.stage === "adult" && state.evolutionPath === "angel" ? "1" : "0");
-        $("angelHalo").setAttribute("opacity", state.stage === "adult" && state.evolutionPath === "angel" ? "1" : "0");
-        $("chillBand").setAttribute("opacity", state.stage === "adult" && state.evolutionPath === "chill" ? "1" : "0");
+        // Halo dan bando bawaan disembunyikan saat memakai topi agar tidak bertumpuk
+        const bareHead = state.stage === "adult" && !state.shop.equipped.head;
+        $("angelHalo").setAttribute("opacity", bareHead && state.evolutionPath === "angel" ? "1" : "0");
+        $("chillBand").setAttribute("opacity", bareHead && state.evolutionPath === "chill" ? "1" : "0");
       }
 
       $("sickMark").setAttribute("opacity", state.isSick ? "1" : "0");
@@ -1402,7 +1440,7 @@
         moodUntil = now + 1200;
         $("foodPile").setAttribute("opacity", "1");
         setTimeout(() => $("foodPile").setAttribute("opacity", "0"), 1500);
-        spawnFx("🍎", petX, 255, 24, "#ef4444");
+        spawnFx(ev.icon || "🍎", petX, 255, 24, "#ef4444");
         beep(420, 0.07, "square", 0.04);
       } else if (ev.type === "clean") {
         for (let i = 0; i < (ev.mega ? 7 : 4); i++) spawnFx("🫧", petX, 270, 24, ev.byColor || "#0ea5e9");
@@ -1443,6 +1481,9 @@
       } else if (ev.type === "poop" || ev.type === "sick" || ev.type === "call") {
         beep(260, 0.15, "sawtooth", 0.04);
         if (ev.text) showToast(ev.text);
+      } else if (ev.type === "shop") {
+        [784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.1, "triangle", 0.06), i * 80));
+        showToast(ev.text);
       } else if (ev.type === "daycare") {
         const notes = ev.active ? [659, 523] : [523, 784];
         notes.forEach((f, i) => setTimeout(() => beep(f, 0.12, "triangle", 0.07), i * 110));
@@ -1475,6 +1516,12 @@
       });
     });
 
+    const shop = createShop(socket);
+    $("btnShop").addEventListener("click", () => {
+      ensureAudio();
+      shop.open();
+    });
+
     $("btnDaycare").addEventListener("click", () => {
       ensureAudio();
       socket.emit("setDaycare", { active: !pet?.daycare?.active });
@@ -1505,7 +1552,7 @@
       if (next && next.trim()) socket.emit("renamePet", { name: next.trim() });
     });
     $("btnReset").addEventListener("click", () => {
-      if (confirm("Mulai ulang dengan telur baru? Koin dan rekor tetap tersimpan.")) socket.emit("resetPet");
+      if (confirm("Mulai ulang dengan telur baru? Koin, rekor, dan barang toko tetap tersimpan.")) socket.emit("resetPet");
     });
 
     // Keyboard fallback untuk menguji mini-game di laptop

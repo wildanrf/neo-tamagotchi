@@ -15,14 +15,17 @@
 ```text
 neo-tamagotchi/
 ├── server.js                  # Server utama, simulasi kehidupan, Co-Parenting, & Mini-Game
+├── catalog.js                 # Daftar barang toko: harga, slot, dan efek
 ├── data/
 │   ├── pet-state.json         # File penyimpanan progres otomatis (tidak masuk git)
 │   └── pet-state.bak.json     # Cadangan save sebelumnya
 ├── test/
-│   └── server.test.js         # Test otomatis (npm test)
+│   └── *.test.js              # Test otomatis per fitur, berjalan paralel (npm test)
 └── public/
     ├── index.html             # Layar Utama (Kamar Chippy, Dashboard Co-Parenting, Mini-Game)
-    └── controller.html        # Layar Pocket Controller di HP (Sentuh + Sensor Gerak)
+    ├── controller.html        # Layar Pocket Controller di HP (Sentuh + Sensor Gerak)
+    ├── shop.js                # Komponen toko bersama, gambar aksesori, dan warna tema
+    └── shop.css               # Gaya jendela toko
 ```
 
 ---
@@ -91,6 +94,14 @@ Menambahkan perlindungan agar pemakaian harian di laptop lebih aman dan bebas st
   * **Penitipan Aman (Default):** Stat Chippy utuh 100%.
   * **Simulasi Ringan:** Stat turun perlahan (per jam: Kenyang 5, Bahagia 4, Bersih 4, Energi 2) dengan batas aman minimal $35\%$ dan tidak jatuh sakit. Jika Chippy sudah dititipkan sebelum laptop mati, stat tetap utuh.
 
+### Tahap 5 — Toko, Aksesori & Dekorasi Kamar
+Koin dari mini-game dan misi kini bisa dibelanjakan lewat tombol `🛍️ Toko` di laptop maupun HP.
+* **Camilan (langsung dimakan):** Kue Kering (8), Jus Energi (15), Kue Stroberi (18). Dihitung sebagai aksi memberi makan untuk misi dan kombo. Pembelian ditolak tanpa memotong koin saat Chippy masih telur, tidur, dititipkan, atau stat terkait sudah penuh.
+* **Aksesori:** Kepala (Topi Pesta 40, Kupluk 60, Mahkota 150), Wajah (Kacamata Bulat 45, Kacamata Hitam 70), Leher (Pita Merah 35, Syal Hangat 60). Satu per slot; bisa dilepas dan dipakai lagi. Halo dan bando bawaan disembunyikan saat memakai topi.
+* **Tema Kamar:** Kamar Ceria (gratis), Bawah Laut (120), Taman Sakura (120), Luar Angkasa (180).
+* **Kepemilikan:** Barang milik keluarga, jadi tetap ada setelah *Telur Baru*. Harga, saldo, dan kepemilikan selalu diperiksa server.
+* **Menambah barang:** Tambahkan entri di `catalog.js`, lalu gambar (`ACCESSORY_ART`) atau warna (`ROOM_THEMES`) dengan `id` yang sama di `public/shop.js`.
+
 ---
 
 ## 4. Pemetaan Kontrol
@@ -107,6 +118,5 @@ Menambahkan perlindungan agar pemakaian harian di laptop lebih aman dan bebas st
 
 ## 5. Rencana Pengembangan Berikutnya (Roadmap)
 
-1. **Toko, Aksesori & Dekorasi Kamar:** Memanfaatkan **Koin (`🪙`)** dari mini-game dan misi untuk membeli camilan spesial, aksesori SVG di tubuh Chippy (topi, kacamata, pita), serta tema dekorasi kamar.
-2. **Mode Playdate (2 Peliharaan di 1 Ruangan):** Memperluas struktur `pet` tunggal menjadi daftar `pets[]` agar dua HP bisa membawa peliharaan masing-masing ke satu ruang tamu untuk saling menyapa dan bermain.
-3. **Penyelesaian HTTPS Lokal / Opsi Deployment:** Mengatasi instalasi `mkcert` di laptop atau mempertimbangkan *deployment* web statis/cloud jika kelak ingin dimainkan tanpa laptop.
+1. **Mode Playdate (2 Peliharaan di 1 Ruangan):** Memperluas struktur `pet` tunggal menjadi daftar `pets[]` agar dua HP bisa membawa peliharaan masing-masing ke satu ruang tamu untuk saling menyapa dan bermain.
+2. **Penyelesaian HTTPS Lokal / Opsi Deployment:** Mengatasi instalasi `mkcert` di laptop atau mempertimbangkan *deployment* web statis/cloud jika kelak ingin dimainkan tanpa laptop.
