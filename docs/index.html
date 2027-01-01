@@ -22,6 +22,7 @@
       <span class="chip coin" id="coinChip">🪙 0</span>
       <span class="chip sandbox" id="sandboxChip" hidden>🌈 Main Bebas</span>
       <button class="tool" id="btnCoop">👥 Main Bareng</button>
+      <button class="tool" id="btnChat" hidden>💬 Chat</button>
       <button class="tool install" id="btnInstall" hidden>📲 Pasang</button>
       <button class="tool" id="btnMotion" hidden>📱 Sensor</button>
       <button class="tool" id="btnFullscreen" title="Tekan F">⛶ Layar Penuh</button>
@@ -406,6 +407,10 @@
           <label>Pemain di kamar ini</label>
           <div class="peer-list" id="coopPeerList" style="margin-top:6px;"></div>
         </div>
+        <form id="liveNameForm">
+          <label for="liveNameInput">Ganti namamu</label>
+          <div class="row"><input id="liveNameInput" maxlength="14" placeholder="Tulis namamu" autocomplete="off" /><button class="btn-main" type="submit">Simpan</button></div>
+        </form>
         <div>
           <label>📣 Panggil teman</label>
           <div class="ping-grid" style="margin-top:6px;">
@@ -419,6 +424,26 @@
       </div>
 
       <div class="coop-status" id="coopStatus" role="status"></div>
+    </div>
+  </dialog>
+
+  <dialog class="shop-dialog" id="chatDialog" aria-label="Obrolan Main Bareng" style="width:min(480px, calc(100vw - 20px));">
+    <div class="shop-head"><div class="shop-head-row"><h2>💬 Obrolan Ruang</h2><button class="shop-close" id="btnCloseChat">Tutup</button></div></div>
+    <div class="chat-wrap">
+      <div class="chat-feed" id="chatFeed"><div class="chat-empty">Belum ada obrolan. Ketuk stiker atau ketik pesan di bawah!</div></div>
+      <div class="chat-quick">
+        <button type="button" data-qchat="👋 Halo!">👋 Halo!</button>
+        <button type="button" data-qchat="😆 Lucu banget!">😆 Lucu banget!</button>
+        <button type="button" data-qchat="💩 Hati-hati pup!">💩 Hati-hati pup!</button>
+        <button type="button" data-qchat="🌶️ Pedas!">🌶️ Pedas!</button>
+        <button type="button" data-qchat="❤️ Sayang Chippy">❤️ Sayang Chippy</button>
+        <button type="button" data-qchat="🎮 Ayo main!">🎮 Ayo main!</button>
+        <button type="button" data-qchat="👏 Hebat!">👏 Hebat!</button>
+      </div>
+      <form class="chat-form" id="chatForm">
+        <input id="chatInput" maxlength="120" placeholder="Ketik pesan untuk teman..." autocomplete="off" />
+        <button class="btn-main" type="submit">Kirim</button>
+      </form>
     </div>
   </dialog>
 
@@ -1543,7 +1568,11 @@
 
     // ---------- Main Bareng Online (PeerJS WebRTC) ----------
     const COOP_NAME_KEY = "neo_tama_pwa_name";
-    try { $("coopName").value = localStorage.getItem(COOP_NAME_KEY) || "Mas Abyan"; } catch {}
+    const inviteRoom = new URLSearchParams(location.search).get("room");
+    try {
+      const savedName = localStorage.getItem(COOP_NAME_KEY);
+      $("coopName").value = savedName || (inviteRoom ? "" : "Mas Abyan");
+    } catch {}
     document.querySelectorAll("[data-pick]").forEach((btn) => {
       btn.addEventListener("click", () => {
         $("coopName").value = btn.dataset.pick;
@@ -1562,9 +1591,17 @@
       $("coopLiveView").hidden = !online;
       $("btnCoop").classList.toggle("coop-live", online);
       $("btnCoop").textContent = online ? `👥 ${st.code} (${st.peers.length})` : "👥 Main Bareng";
+      $("btnChat").hidden = !online;
+      if (!online) {
+        unreadChats = 0;
+        syncChatBtn();
+        if ($("chatDialog").open) $("chatDialog").close();
+        clearChatFeed();
+      }
       if (online) {
         $("coopCodeDisplay").textContent = st.code;
         $("coopRoleBadge").textContent = st.mode === "host" ? "Pemilik Ruang" : "Tamu";
+        if (document.activeElement !== $("liveNameInput")) $("liveNameInput").value = st.me?.name || "";
         $("btnLeaveRoom").querySelector("span").textContent = st.mode === "host" ? "✖ Tutup Ruang" : "✖ Keluar dari Ruang";
         const list = $("coopPeerList");
         list.innerHTML = "";
@@ -1626,6 +1663,16 @@
       setCoopStatus("");
     });
 
+    $("liveNameForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const next = $("liveNameInput").value.trim();
+      if (!next) return;
+      const saved = socket.renameMe(next);
+      $("coopName").value = saved;
+      try { localStorage.setItem(COOP_NAME_KEY, saved); } catch {}
+      setCoopStatus(`Namamu diubah menjadi ${saved}!`);
+    });
+
     $("btnShareRoom").addEventListener("click", async () => {
       const info = socket.getRoomInfo();
       if (!info.code) return;
@@ -1655,13 +1702,82 @@
       });
     });
 
+    // ---------- Chat Obrolan Main Bareng ----------
+    let unreadChats = 0;
+    function syncChatBtn() {
+      $("btnChat").textContent = unreadChats > 0 ? `💬 Chat (${unreadChats})` : "💬 Chat";
+      $("btnChat").classList.toggle("chat-unread", unreadChats > 0);
+    }
+    function clearChatFeed() {
+      $("chatFeed").innerHTML = '<div class="chat-empty">Belum ada obrolan. Ketuk stiker atau ketik pesan di bawah!</div>';
+    }
+    function appendChat(entry) {
+      const feed = $("chatFeed");
+      const empty = feed.querySelector(".chat-empty");
+      if (empty) empty.remove();
+      const info = socket.getRoomInfo();
+      const isMe = entry.fromSlot === info.me?.slot;
+      const box = document.createElement("div");
+      box.className = `chat-msg${isMe ? " me" : ""}`;
+      const time = new Date(entry.ts || Date.now()).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+      const meta = document.createElement("div");
+      meta.className = "chat-meta";
+      meta.innerHTML = `<span class="peer-dot" style="background:${entry.fromColor || "#0ea5e9"}"></span>`;
+      meta.appendChild(document.createTextNode(`${entry.fromName} • ${time}`));
+      const body = document.createElement("div");
+      body.textContent = entry.text;
+      box.append(meta, body);
+      feed.appendChild(box);
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    socket.on("chatHistory", (list) => {
+      clearChatFeed();
+      (list || []).forEach(appendChat);
+    });
+    socket.on("chatMessage", (entry) => {
+      appendChat(entry);
+      const info = socket.getRoomInfo();
+      const isMe = entry.fromSlot === info.me?.slot;
+      if (!isMe) {
+        showPingBubble(entry.fromName, entry.fromColor, entry.text);
+        beep(659, 0.07, "triangle", 0.06);
+        setTimeout(() => beep(880, 0.09, "triangle", 0.06), 80);
+        if (!$("chatDialog").open) {
+          unreadChats += 1;
+          syncChatBtn();
+        }
+      }
+    });
+
+    $("btnChat").addEventListener("click", () => {
+      ensureAudio();
+      unreadChats = 0;
+      syncChatBtn();
+      $("chatDialog").showModal();
+      $("chatFeed").scrollTop = $("chatFeed").scrollHeight;
+    });
+    $("btnCloseChat").addEventListener("click", () => $("chatDialog").close());
+    $("chatDialog").addEventListener("click", (e) => { if (e.target === $("chatDialog")) $("chatDialog").close(); });
+    $("chatForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = $("chatInput").value.trim();
+      if (!text) return;
+      if (socket.sendChat(text)) $("chatInput").value = "";
+    });
+    document.querySelectorAll("[data-qchat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        ensureAudio();
+        socket.sendChat(btn.dataset.qchat);
+      });
+    });
+
     // Jika dibuka lewat link undangan (?room=XXXX), langsung siapkan kotak gabung ruang
-    const inviteRoom = new URLSearchParams(location.search).get("room");
     if (inviteRoom) {
       $("joinCodeInput").value = inviteRoom.toUpperCase().slice(0, 6);
       setTimeout(() => {
         $("coopDialog").showModal();
-        setCoopStatus(`Tekan Gabung untuk masuk ke ruang ${$("joinCodeInput").value}!`);
+        setCoopStatus(`Tulis namamu lalu tekan Gabung ke ruang ${$("joinCodeInput").value}!`);
       }, 300);
     }
 

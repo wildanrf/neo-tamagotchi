@@ -55,6 +55,7 @@
     let hostConn = null;
     const guests = new Map(); // conn -> { slot, name, color }
     let peerList = [];
+    let chatHistory = [];
 
     function fire(event, payload) {
       const fns = listeners.get(event);
@@ -96,6 +97,23 @@
       return null;
     }
 
+    function pushChat(sender, rawText) {
+      const text = String(rawText || "").trim().slice(0, 120);
+      if (!text) return null;
+      const entry = {
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        ts: Date.now(),
+        fromSlot: sender.slot,
+        fromName: sender.name,
+        fromColor: sender.color,
+        text,
+      };
+      chatHistory = [...chatHistory, entry].slice(-40);
+      fire("chatMessage", entry);
+      if (mode === "host") broadcast({ t: "chat", entry });
+      return entry;
+    }
+
     // Teruskan semua event dari localEngine ke UI lokal (saat solo/host) dan ke semua tamu (saat host)
     RELAY_EVENTS.forEach((evName) => {
       localEngine.on(evName, (payload) => {
@@ -129,6 +147,7 @@
       mode = "solo";
       roomCode = "";
       peerList = [];
+      chatHistory = [];
       myInfo = { ...myInfo, slot: 1, color: SLOT_COLORS[1] };
       emitRoomStatus({ message: reasonText });
       if (wasOnline) {
@@ -198,11 +217,20 @@
               refreshHostPeers();
               const snap = localEngine.getSnapshot();
               try {
-                conn.send({ t: "welcome", me: guest, code: roomCode, peers: peerList, snap });
+                conn.send({ t: "welcome", me: guest, code: roomCode, peers: peerList, snap, chat: chatHistory });
               } catch {}
               const joinNotice = `👋 ${guest.name} bergabung ke kamar!`;
               fire("petEvent", { type: "notice", text: joinNotice });
               broadcast({ t: "ev", name: "petEvent", payload: { type: "notice", text: joinNotice } });
+            } else if (msg.t === "chat") {
+              const guest = guests.get(conn);
+              if (!guest) return;
+              pushChat(guest, msg.text);
+            } else if (msg.t === "rename") {
+              const guest = guests.get(conn);
+              if (!guest) return;
+              guest.name = cleanName(msg.name, guest.name);
+              refreshHostPeers();
             } else if (msg.t === "act") {
               const guest = guests.get(conn);
               if (!guest || !GUEST_ALLOWED.has(msg.event)) return;
@@ -291,7 +319,9 @@
               roomCode = msg.code || code;
               myInfo = msg.me;
               peerList = msg.peers || [];
+              chatHistory = Array.isArray(msg.chat) ? msg.chat.slice(-40) : [];
               emitRoomStatus({ message: `Tersambung ke ruang ${roomCode}!` });
+              fire("chatHistory", chatHistory);
               if (msg.snap) {
                 fire("shopCatalog", msg.snap.catalog);
                 fire("petState", msg.snap.petState);
@@ -302,6 +332,9 @@
             } else if (msg.t === "peers") {
               peerList = msg.peers || [];
               emitRoomStatus();
+            } else if (msg.t === "chat" && msg.entry) {
+              chatHistory = [...chatHistory, msg.entry].slice(-40);
+              fire("chatMessage", msg.entry);
             } else if (msg.t === "ev") {
               fire(msg.name, msg.payload);
             }
@@ -353,6 +386,31 @@
       hostRoom,
       joinRoom,
       leaveRoom,
+      renameMe(rawName) {
+        const next = cleanName(rawName, myInfo.name);
+        myInfo = { ...myInfo, name: next };
+        if (mode === "host") {
+          refreshHostPeers();
+        } else if (mode === "guest" && hostConn && hostConn.open) {
+          hostConn.send({ t: "rename", name: next });
+        } else {
+          emitRoomStatus();
+        }
+        return next;
+      },
+      sendChat(rawText) {
+        const text = String(rawText || "").trim().slice(0, 120);
+        if (!text || mode === "solo") return false;
+        if (mode === "host") {
+          pushChat(myInfo, text);
+          return true;
+        }
+        if (hostConn && hostConn.open) {
+          hostConn.send({ t: "chat", text });
+          return true;
+        }
+        return false;
+      },
       getRoomInfo: () => ({ mode, code: roomCode, me: myInfo, peers: peerList }),
       exportSave: () => localEngine.exportSave(),
       importSave: (txt) => localEngine.importSave(txt),

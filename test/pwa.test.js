@@ -114,10 +114,14 @@ test("Main Bareng Online (Peer-to-Peer): host + tamu sinkron, aksi & ping diteru
   let guestState = null;
   const hostEvents = [];
   const guestPings = [];
+  const hostChats = [];
+  const guestChats = [];
   host.on("petState", (s) => { hostState = s; });
   host.on("petEvent", (e) => hostEvents.push(e));
+  host.on("chatMessage", (m) => hostChats.push(m));
   guest.on("petState", (s) => { guestState = s; });
   guest.on("coopPing", (p) => guestPings.push(p));
+  guest.on("chatMessage", (m) => guestChats.push(m));
 
   host.emit("registerHost");
   // Tetaskan Chippy milik host
@@ -144,6 +148,21 @@ test("Main Bareng Online (Peer-to-Peer): host + tamu sinkron, aksi & ping diteru
   await wait(80);
   assert.equal(guestPings.length, 1);
   assert.equal(guestPings[0].fromName, "Raina");
+
+  // Chat dua arah antara Mas Abyan (Host) dan Raina (Guest)
+  host.sendChat("👋 Halo Raina!");
+  guest.sendChat("😆 Chippy lucu!");
+  await wait(80);
+  assert.equal(hostChats.length, 2);
+  assert.equal(guestChats.length, 2);
+  assert.equal(guestChats[0].fromName, "Mas Abyan");
+  assert.equal(hostChats[1].fromName, "Raina");
+  assert.equal(hostChats[1].fromColor, "#f97316");
+
+  // Tamu ganti nama langsung di dalam ruang
+  guest.renameMe("Raina Cantik");
+  await wait(80);
+  assert.equal(host.getRoomInfo().peers.find((p) => p.slot === 2).name, "Raina Cantik");
 
   // Tamu tidak bisa resetPet milik host
   guest.emit("resetPet");
