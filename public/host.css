@@ -163,6 +163,14 @@ summary { cursor: pointer; }
 .settings p { color: var(--muted); font-size: 0.98rem; line-height: 1.35; }
 .settings input, .settings select { font-size: 1.05rem; padding: 9px 12px; border: 2px solid var(--line); border-radius: 12px; background: #ffffff; color: var(--ink); flex: 1; min-width: 0; width: 100%; }
 .settings .row { align-items: center; margin-top: 4px; }
+.sensory-box { display: flex; flex-direction: column; gap: 12px; background: #f8fafc; border: 2px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+.sensory-box h3 { font-size: 1.08rem; color: #0f766e; }
+.vol-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.vol-row input[type="range"] { padding: 0; border: none; background: transparent; accent-color: #0d9488; cursor: pointer; }
+.vol-val { min-width: 44px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); }
+.toggle-row { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.toggle-row input[type="checkbox"] { flex: 0 0 auto; width: 22px; height: 22px; accent-color: #0d9488; cursor: pointer; }
+.chip.sandbox { background: #dcfce7; color: #166534; }
 .btn-danger { position: relative; overflow: hidden; background: #fee2e2; color: #991b1b; border: 2px solid #f87171; border-radius: 14px; padding: 12px 18px; font-size: 1.05rem; touch-action: none; user-select: none; }
 .btn-danger::before { content: ""; position: absolute; inset: 0; background: #f87171; opacity: 0.45; transform: scaleX(0); transform-origin: left; }
 .btn-danger.holding::before { transform: scaleX(1); transition: transform 1.5s linear; }
@@ -180,4 +188,10 @@ summary { cursor: pointer; }
   .care-btn { grid-template: "icon" auto "label" auto "meter" auto / minmax(0, 1fr); justify-items: center; padding: 8px 6px; }
   .care-meter { width: 100%; }
 }
-@media (prefers-reduced-motion: reduce) { #needBubble { animation: none; } }
+.room-toy { cursor: pointer; }
+.room-toy:hover { filter: brightness(1.06); }
+.toy-bounce { transform-box: fill-box; transform-origin: center bottom; animation: toyBounce 0.42s ease-out; }
+.win-glide { animation: winGlide 1.5s ease-in-out forwards; }
+@keyframes toyBounce { 0%, 100% { transform: scale(1, 1); } 30% { transform: scale(1.16, 0.84); } 65% { transform: translateY(-10px) scale(0.95, 1.08); } }
+@keyframes winGlide { from { transform: translate(0px, 0px); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } to { transform: translate(155px, -16px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #needBubble, .toy-bounce, .win-glide { animation: none; } }

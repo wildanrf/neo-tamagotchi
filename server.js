@@ -173,6 +173,7 @@ function createInitialPet(name = "Chippy") {
     poopTimer: 160,
     activeMode: "idle",
     speedMode: "demo",
+    sandboxMode: false, // true = ramah sensorik: tidak pernah sakit & stat minimal 50%
     daycare: { active: false, reason: null, since: 0 }, // reason: 'manual' | 'idle'
     offlinePolicy: "safe", // 'safe' = stat utuh, 'light' = turun perlahan saat laptop mati
     lastSavedAt: 0,
@@ -219,6 +220,7 @@ function readSave(file) {
     highScores: { ...init.highScores, ...(parsed.highScores || {}) },
     stats: { ...init.stats, ...parsed.stats },
     daycare: { ...init.daycare, ...(parsed.daycare || {}) },
+    sandboxMode: Boolean(parsed.sandboxMode),
     offlinePolicy: parsed.offlinePolicy === "light" ? "light" : "safe",
     lastSavedAt: Number(parsed.lastSavedAt) || 0,
     shop: normalizeShop(parsed.shop),
@@ -309,8 +311,8 @@ function applyOfflineTime() {
   if (away < OFFLINE_MIN_MS) return;
   const duration = formatDuration(away);
 
-  // Sudah dititipkan sebelum laptop mati: tetap aman apa pun kebijakannya
-  if (pet.offlinePolicy === "light" && !pet.daycare.active && pet.stage !== "egg") {
+  // Sudah dititipkan sebelum laptop mati atau Mode Main Bebas: tetap aman apa pun kebijakannya
+  if (pet.offlinePolicy === "light" && !pet.daycare.active && !pet.sandboxMode && pet.stage !== "egg") {
     const hours = away / 3600000;
     for (const [key, rate] of Object.entries(OFFLINE_DROP_PER_HOUR)) {
       const v = pet.stats[key];
@@ -408,6 +410,7 @@ function publicPetState() {
     callActive: pet.callActive,
     activeMode: pet.activeMode,
     speedMode: pet.speedMode,
+    sandboxMode: Boolean(pet.sandboxMode),
     daycare: pet.daycare,
     offlinePolicy: pet.offlinePolicy,
     shop: pet.shop,
@@ -696,12 +699,18 @@ function spawnCatchItem() {
   let kind = "apple";
   let vy = 155 + Math.random() * 55;
 
-  if (r < 0.16) {
+  if (r < 0.14) {
     kind = "star";
     vy = 235 + Math.random() * 55;
-  } else if (r < 0.42) {
+  } else if (r < 0.34) {
     kind = "berry";
     vy = 185 + Math.random() * 55;
+  } else if (r < 0.43) {
+    kind = "chili";
+    vy = 195 + Math.random() * 50;
+  } else if (r < 0.52) {
+    kind = "icecream";
+    vy = 175 + Math.random() * 50;
   } else if (r > 0.78) {
     kind = "poop";
     vy = 175 + Math.random() * 60;
@@ -758,11 +767,12 @@ function stepMinigame() {
           io.emit("mgFx", { kind: "poop", x: it.x, y: it.y, delta: -15 });
         } else {
           mg.streak += 1;
-          const base = it.kind === "star" ? 30 : it.kind === "berry" ? 15 : 10;
+          const base = it.kind === "star" ? 30 : (it.kind === "chili" || it.kind === "icecream") ? 20 : it.kind === "berry" ? 15 : 10;
           const bonus = mg.streak >= 5 ? 5 : 0;
           const pts = base + bonus;
+          const reaction = it.kind === "chili" ? "spicy" : it.kind === "icecream" ? "cold" : null;
           mg.score += pts;
-          io.emit("mgFx", { kind: it.kind, x: it.x, y: it.y, delta: pts, streak: mg.streak });
+          io.emit("mgFx", { kind: it.kind, reaction, x: it.x, y: it.y, delta: pts, streak: mg.streak });
         }
         continue;
       }
@@ -1101,6 +1111,14 @@ setInterval(() => {
       }
     }
 
+    if (pet.sandboxMode) {
+      pet.stats.hunger = Math.max(50, pet.stats.hunger);
+      pet.stats.happiness = Math.max(50, pet.stats.happiness);
+      pet.stats.cleanliness = Math.max(50, pet.stats.cleanliness);
+      pet.stats.energy = Math.max(50, pet.stats.energy);
+      pet.isSick = false;
+    }
+
     if (!pet.callActive && !pet.isSick) {
       pet.callTimer -= mul;
       if (pet.callTimer <= 0) {
@@ -1114,13 +1132,15 @@ setInterval(() => {
       if (pet.callExpire <= 0) {
         pet.callActive = false;
         pet.callTimer = 140;
-        pet.stats.discipline = clamp(pet.stats.discipline - 5);
-        pushLog(`Panggilan ${pet.name} terlewat (-Disiplin)`);
+        if (!pet.sandboxMode) {
+          pet.stats.discipline = clamp(pet.stats.discipline - 5);
+          pushLog(`Panggilan ${pet.name} terlewat (-Disiplin)`);
+        }
       }
     }
   }
 
-  if (!pet.isSick && (pet.stats.hunger <= 15 || pet.stats.cleanliness <= 15)) {
+  if (!pet.sandboxMode && !pet.isSick && (pet.stats.hunger <= 15 || pet.stats.cleanliness <= 15)) {
     pet.isSick = true;
     pushLog(`🤒 ${pet.name} kurang sehat! Beri obat 💊.`);
     emitEvent("sick", { text: `${pet.name} sakit!` });
@@ -1172,6 +1192,7 @@ app.get("/api/info", async (req, res) => {
 
 // ---------- Throttle ----------
 const lastActionAt = new Map();
+const strokeCombo = { count: 0, lastAt: 0 };
 
 function allowAction(socketId, key, minMs = 150) {
   const mapKey = `${socketId}:${key}`;
@@ -1303,11 +1324,12 @@ function eatSnack(item, actor) {
   }
   pet.poopTimer -= 25;
   recordCaregiverActivity(actor, "feeds", { actionName: "feed" });
-  emitEvent("feed", { amount: 1, icon: item.icon, byColor: actor.color, byName: actor.name });
+  emitEvent("feed", { amount: 1, icon: item.icon, reaction: item.reaction || null, byColor: actor.color, byName: actor.name });
 }
 
 function wearItem(item) {
   if (item.type === "theme") pet.shop.theme = item.id;
+  else if (item.type === "color") pet.shop.color = item.id;
   else pet.shop.equipped[item.slot] = item.id;
 }
 
@@ -1321,7 +1343,7 @@ function buyItem(socket, actor, item) {
     if (blockedByDaycare(socket)) return;
     if (pet.stage === "egg") return notify(socket, "Telur belum bisa makan camilan.");
     if (pet.isSleeping) return notify(socket, `${pet.name} sedang tidur.`);
-    if (Object.keys(item.effects).every((key) => pet.stats[key] >= 99)) {
+    if (!item.reaction && Object.keys(item.effects).every((key) => pet.stats[key] >= 99)) {
       return notify(socket, `${pet.name} belum butuh ${item.name}.`);
     }
   }
@@ -1516,10 +1538,14 @@ io.on("connection", (socket) => {
     }
 
     resolveCall(5, actor);
-    pet.stats.happiness = clamp(pet.stats.happiness + 4);
+    const now = Date.now();
+    strokeCombo.count = now - strokeCombo.lastAt <= 1800 ? strokeCombo.count + 1 : 1;
+    strokeCombo.lastAt = now;
+    const giggle = strokeCombo.count > 0 && strokeCombo.count % 5 === 0;
+
+    pet.stats.happiness = clamp(pet.stats.happiness + (giggle ? 7 : 4));
     recordCaregiverActivity(actor, "strokes", { triggerCombo: true, actionName: "stroke" });
 
-    const now = Date.now();
     if (actor.slot === 1 || actor.slot === 2) {
       const prev = pet.coop.lastStrokeBy;
       if (
@@ -1538,7 +1564,7 @@ io.on("connection", (socket) => {
       pet.coop.lastStrokeBy = { slot: actor.slot, name: actor.name, ts: now };
     }
 
-    emitEvent("petted", { bySlot: actor.slot, byColor: actor.color });
+    emitEvent("petted", { bySlot: actor.slot, byColor: actor.color, streak: strokeCombo.count, giggle });
     stateDirty = true;
     emitState();
   });
@@ -1723,6 +1749,23 @@ io.on("connection", (socket) => {
     emitState();
   });
 
+  socket.on("setSandboxMode", ({ enabled } = {}) => {
+    if (!isHost() || typeof enabled !== "boolean") return;
+    pet.sandboxMode = enabled;
+    if (enabled) {
+      pet.isSick = false;
+      pet.stats.hunger = Math.max(50, pet.stats.hunger);
+      pet.stats.happiness = Math.max(50, pet.stats.happiness);
+      pet.stats.cleanliness = Math.max(50, pet.stats.cleanliness);
+      pet.stats.energy = Math.max(50, pet.stats.energy);
+      pushLog("🌈 Mode Main Bebas aktif: Chippy tidak akan sakit dan stat tetap aman.");
+    } else {
+      pushLog("Mode Main Bebas dimatikan.");
+    }
+    savePet();
+    emitState();
+  });
+
   socket.on("setSpeed", ({ speedMode } = {}) => {
     if (!isHost()) return;
     if (speedMode !== "demo" && speedMode !== "normal") return;
@@ -1759,6 +1802,7 @@ io.on("connection", (socket) => {
     pet.coins = prev.coins;
     pet.highScores = prev.highScores;
     pet.speedMode = prev.speedMode;
+    pet.sandboxMode = prev.sandboxMode;
     pet.offlinePolicy = prev.offlinePolicy;
     pet.shop = prev.shop;
     pet.coop.dayKey = prev.coop.dayKey;

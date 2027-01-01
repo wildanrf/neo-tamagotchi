@@ -53,8 +53,28 @@ const ROOM_THEMES = {
   },
 };
 
+const BODY_COLORS = {
+  mint: { body: "#5eead4", belly: "#ccfbf1", feet: "#0d9488", stroke: "#0f766e" },
+  sky: { body: "#7dd3fc", belly: "#e0f2fe", feet: "#0284c7", stroke: "#0369a1" },
+  "lemon-coat": { body: "#fde047", belly: "#fef9c3", feet: "#eab308", stroke: "#a16207" },
+  peach: { body: "#fdba74", belly: "#ffedd5", feet: "#ea580c", stroke: "#9a3412" },
+  lavender: { body: "#d8b4fe", belly: "#f3e8ff", feet: "#9333ea", stroke: "#6b21a8" },
+  berry: { body: "#f9a8d4", belly: "#fce7f3", feet: "#db2777", stroke: "#9d174d" },
+};
+
 const STAT_LABELS = { hunger: "Kenyang", happiness: "Bahagia", cleanliness: "Bersih", energy: "Energi" };
 const ACCESSORY_VIEWBOX = { head: "-46 -116 92 74", face: "-46 -62 92 60", neck: "-46 -26 92 60" };
+
+function colorPreview(id) {
+  const c = BODY_COLORS[id] || BODY_COLORS.mint;
+  return `<svg viewBox="-52 -66 104 82" aria-hidden="true">
+    <ellipse cx="-18" cy="-48" rx="9" ry="18" transform="rotate(-14 -18 -48)" fill="${c.body}" stroke="${c.stroke}" stroke-width="3"/>
+    <ellipse cx="18" cy="-48" rx="9" ry="18" transform="rotate(14 18 -48)" fill="${c.body}" stroke="${c.stroke}" stroke-width="3"/>
+    <ellipse cx="0" cy="-16" rx="34" ry="30" fill="${c.body}" stroke="${c.stroke}" stroke-width="3"/>
+    <ellipse cx="0" cy="-9" rx="20" ry="16" fill="${c.belly}"/>
+    <circle cx="-11" cy="-21" r="4" fill="#0f172a"/><circle cx="11" cy="-21" r="4" fill="#0f172a"/>
+    <path d="M -6 -12 Q 0 -6 6 -12" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+}
 
 function themePreview(id) {
   const t = ROOM_THEMES[id];
@@ -82,7 +102,11 @@ function createShop(socket) {
     msgTimer = setTimeout(() => { q(".shop-msg").textContent = ""; }, 3500);
   }
 
-  const isWorn = (item) => (item.type === "theme" ? pet.shop.theme === item.id : pet.shop.equipped[item.slot] === item.id);
+  const isWorn = (item) => (
+    item.type === "theme" ? pet.shop.theme === item.id
+    : item.type === "color" ? (pet.shop.color || "mint") === item.id
+    : pet.shop.equipped[item.slot] === item.id
+  );
 
   function refresh() {
     if (!pet?.shop) return;
@@ -91,11 +115,12 @@ function createShop(socket) {
       const owned = pet.shop.owned.includes(item.id);
       const worn = owned && isWorn(item);
       const missing = item.price - pet.coins;
+      const lockedWorn = worn && (item.type === "theme" || item.type === "color");
       el.classList.toggle("worn", worn);
       btn.classList.toggle("wear", owned);
       if (owned) {
-        btn.textContent = worn ? (item.type === "theme" ? "Dipakai" : "Lepas") : "Pakai";
-        btn.disabled = worn && item.type === "theme";
+        btn.textContent = worn ? (lockedWorn ? "Dipakai" : "Lepas") : "Pakai";
+        btn.disabled = lockedWorn;
       } else {
         btn.textContent = missing > 0 ? `Kurang ${missing} 🪙` : `Beli 🪙 ${item.price}`;
         btn.disabled = missing > 0;
@@ -107,7 +132,7 @@ function createShop(socket) {
     const body = q(".shop-body");
     body.innerHTML = "";
     cards.clear();
-    for (const [type, title] of [["snack", "Camilan"], ["accessory", "Aksesori"], ["theme", "Tema kamar"]]) {
+    for (const [type, title] of [["snack", "Camilan"], ["color", "Warna Chippy"], ["accessory", "Aksesori"], ["theme", "Tema kamar"]]) {
       const section = document.createElement("section");
       section.className = "shop-section";
       section.innerHTML = `<h3>${title}</h3><div class="shop-grid"></div>`;
@@ -115,6 +140,7 @@ function createShop(socket) {
         const el = document.createElement("div");
         el.className = "shop-item";
         const art = type === "snack" ? item.icon
+          : type === "color" ? colorPreview(item.id)
           : type === "theme" ? themePreview(item.id)
           : `<svg viewBox="${ACCESSORY_VIEWBOX[item.slot]}" aria-hidden="true">${ACCESSORY_ART[item.id]}</svg>`;
         const note = type === "snack"

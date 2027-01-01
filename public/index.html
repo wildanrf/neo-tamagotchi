@@ -13,6 +13,7 @@
     <header class="topbar">
       <div class="brand">Neo Tamagotchi</div>
       <span class="chip coin" id="coinChip">🪙 0</span>
+      <span class="chip sandbox" id="sandboxChip" hidden>🌈 Main Bebas</span>
       <span class="chip" id="topChip1" hidden><span class="dot" id="topDot1"></span><span id="topName1">Slot 1</span></span>
       <span class="chip" id="topChip2" hidden><span class="dot" id="topDot2"></span><span id="topName2">Slot 2</span></span>
       <button class="tool" id="btnFullscreen" title="Tekan F">⛶ Layar Penuh</button>
@@ -106,7 +107,7 @@
           <ellipse id="rug" cx="380" cy="368" rx="175" ry="38" fill="#fef3c7" stroke="#f59e0b" stroke-width="4" opacity="0.92" />
 
           <!-- Window -->
-          <g transform="translate(215, 42)">
+          <g id="roomWindow" class="room-toy" transform="translate(215, 42)">
             <rect x="0" y="0" width="190" height="146" rx="10" fill="url(#skyDay)" stroke="#b45309" stroke-width="8" id="winSkyRect" />
             <g id="daySky">
               <circle cx="145" cy="36" r="18" fill="#fde047" />
@@ -121,14 +122,25 @@
               <circle cx="62" cy="70" r="2" fill="#fef9c3" />
               <circle cx="112" cy="82" r="1.6" fill="#ffffff" />
             </g>
+            <text id="winVisitor" x="14" y="64" font-size="28" opacity="0"></text>
             <line x1="95" y1="0" x2="95" y2="146" stroke="#b45309" stroke-width="5" />
             <line x1="0" y1="73" x2="190" y2="73" stroke="#b45309" stroke-width="5" />
             <path d="M -14 -4 Q 18 55 4 148 L -14 148 Z" fill="#99f6e4" stroke="#0d9488" stroke-width="2" />
             <path d="M 204 -4 Q 172 55 186 148 L 204 148 Z" fill="#99f6e4" stroke="#0d9488" stroke-width="2" />
           </g>
 
+          <!-- Lampu Dinding Interaktif -->
+          <g id="roomLamp" class="room-toy" transform="translate(445, 118)">
+            <circle id="lampGlow" cx="0" cy="18" r="56" fill="#fef08a" opacity="0" pointer-events="none" />
+            <rect x="-4" y="-22" width="8" height="20" rx="3" fill="#b45309" />
+            <path d="M -22 14 L -13 -6 L 13 -6 L 22 14 Z" fill="#fde047" stroke="#b45309" stroke-width="2.5" stroke-linejoin="round" />
+            <circle id="lampBulb" cx="0" cy="18" r="7" fill="#fef9c3" stroke="#b45309" stroke-width="2" />
+            <line x1="12" y1="14" x2="12" y2="30" stroke="#78350f" stroke-width="2" />
+            <circle cx="12" cy="32" r="3.5" fill="#f59e0b" stroke="#78350f" stroke-width="1.5" />
+          </g>
+
           <!-- Shelf -->
-          <g transform="translate(505, 86)">
+          <g id="roomShelf" class="room-toy" transform="translate(505, 86)">
             <rect x="0" y="34" width="130" height="10" rx="4" fill="#b45309" />
             <rect x="18" y="4" width="22" height="30" rx="6" fill="#fda4af" stroke="#9f1239" stroke-width="2" />
             <rect x="50" y="10" width="26" height="24" rx="5" fill="#93c5fd" stroke="#1e40af" stroke-width="2" />
@@ -144,18 +156,35 @@
           </g>
 
           <!-- Plant -->
-          <g transform="translate(46, 224)">
+          <g id="roomPlant" class="room-toy" transform="translate(46, 224)">
             <path d="M 12 42 L 48 42 L 42 78 L 18 78 Z" fill="#ea580c" stroke="#9a3412" stroke-width="2.5" />
             <ellipse cx="30" cy="42" rx="20" ry="6" fill="#c2410c" />
             <path d="M 30 40 Q 8 22 10 4 Q 26 14 30 40 Z" fill="#22c55e" stroke="#15803d" stroke-width="2" />
             <path d="M 30 40 Q 52 16 54 2 Q 36 12 30 40 Z" fill="#4ade80" stroke="#15803d" stroke-width="2" />
             <path d="M 30 40 Q 22 8 30 -8 Q 40 8 30 40 Z" fill="#16a34a" stroke="#14532d" stroke-width="2" />
+            <g id="plantFlowers" opacity="0">
+              <text x="6" y="10" font-size="18">🌸</text>
+              <text x="36" y="8" font-size="18">🌼</text>
+              <text x="20" y="-6" font-size="18">🌺</text>
+            </g>
           </g>
 
           <!-- Bed -->
           <g transform="translate(88, 316)">
             <ellipse cx="52" cy="36" rx="58" ry="22" fill="#0284c7" stroke="#0c4a6e" stroke-width="3" />
             <ellipse cx="52" cy="30" rx="44" ry="15" fill="#7dd3fc" />
+          </g>
+
+          <!-- Mainan Bebek Karet Interaktif -->
+          <g id="toyDuck" class="room-toy" transform="translate(182, 348)">
+            <g id="toyDuckBody">
+              <ellipse cx="0" cy="14" rx="18" ry="5" fill="rgba(15,23,42,0.16)" />
+              <ellipse cx="0" cy="4" rx="17" ry="12" fill="#facc15" stroke="#a16207" stroke-width="2.2" />
+              <circle cx="9" cy="-8" r="10" fill="#facc15" stroke="#a16207" stroke-width="2.2" />
+              <path d="M 18 -9 L 27 -6 L 18 -3 Z" fill="#f97316" stroke="#9a3412" stroke-width="1.8" stroke-linejoin="round" />
+              <circle cx="12" cy="-10" r="2.2" fill="#0f172a" />
+              <path d="M -8 2 Q 0 10 8 2" fill="none" stroke="#ca8a04" stroke-width="2.2" stroke-linecap="round" />
+            </g>
           </g>
 
           <!-- Pet House -->
@@ -166,9 +195,9 @@
             <rect x="66" y="20" width="28" height="12" rx="4" fill="#fef3c7" stroke="#78350f" stroke-width="2" />
             <!-- Chippy mengintip dari rumah saat dititipkan -->
             <g id="housePeek" style="display:none;">
-              <ellipse cx="70" cy="86" rx="5" ry="13" transform="rotate(-12 70 86)" fill="#5eead4" stroke="#0f766e" stroke-width="2" />
-              <ellipse cx="90" cy="86" rx="5" ry="13" transform="rotate(12 90 86)" fill="#5eead4" stroke="#0f766e" stroke-width="2" />
-              <ellipse cx="80" cy="112" rx="21" ry="19" fill="#5eead4" stroke="#0f766e" stroke-width="2.5" />
+              <ellipse class="chippy-fur" cx="70" cy="86" rx="5" ry="13" transform="rotate(-12 70 86)" fill="#5eead4" stroke="#0f766e" stroke-width="2" />
+              <ellipse class="chippy-fur" cx="90" cy="86" rx="5" ry="13" transform="rotate(12 90 86)" fill="#5eead4" stroke="#0f766e" stroke-width="2" />
+              <ellipse class="chippy-fur" cx="80" cy="112" rx="21" ry="19" fill="#5eead4" stroke="#0f766e" stroke-width="2.5" />
               <path d="M 68 109 Q 72 104 76 109 M 84 109 Q 88 104 92 109 M 76 116 Q 80 120 84 116" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round" />
             </g>
           </g>
@@ -314,6 +343,21 @@
         <label for="offlinePolicy">Saat laptop dimatikan</label>
         <select id="offlinePolicy"><option value="safe">Penitipan Aman (kondisi tidak berubah)</option><option value="light">Simulasi Ringan (turun perlahan)</option></select>
       </div>
+      <div class="sensory-box">
+        <h3>🌈 Opsi ramah sensorik</h3>
+        <div>
+          <label for="musicVol">Volume musik</label>
+          <div class="vol-row"><input type="range" id="musicVol" min="0" max="100" step="5" value="80" /><span class="vol-val" id="musicVolVal">80%</span></div>
+        </div>
+        <div>
+          <label for="sfxVol">Volume efek suara</label>
+          <div class="vol-row"><input type="range" id="sfxVol" min="0" max="100" step="5" value="80" /><span class="vol-val" id="sfxVolVal">80%</span></div>
+        </div>
+        <div>
+          <label class="toggle-row"><input type="checkbox" id="sandboxField" /><span>Mode Main Bebas (tanpa sakit)</span></label>
+          <p style="margin-top:4px;">Chippy tidak akan jatuh sakit dan kondisinya tetap aman (minimal 50%), cocok untuk bermain santai.</p>
+        </div>
+      </div>
       <div class="row"><p>Ulangi misi hari ini. Hadiah tetap sekali sehari.</p><button class="tool" id="btnResetMission">Ulangi misi</button></div>
       <div>
         <button class="btn-danger" id="btnReset" style="width:100%;"><span>Tahan untuk mulai dari telur baru</span></button>
@@ -342,8 +386,16 @@
     let lastMgType = "catch";
     const readPref = (key) => { try { return localStorage.getItem(key) !== "off"; } catch { return true; } };
     const savePref = (key, on) => { try { localStorage.setItem(key, on ? "on" : "off"); } catch {} };
+    const readVol = (key, fallback = 80) => {
+      try {
+        const v = Number(localStorage.getItem(key));
+        return Number.isFinite(v) && localStorage.getItem(key) !== null ? Math.max(0, Math.min(100, v)) : fallback;
+      } catch { return fallback; }
+    };
     let soundOn = readPref("neo_sfx");
     let musicOn = readPref("neo_music");
+    let musicVol = readVol("neo_music_vol", 80);
+    let sfxVol = readVol("neo_sfx_vol", 80);
     let audioCtx = null;
     let audio = null;
 
@@ -355,17 +407,46 @@
     let moodUntil = 0;
     let wobbleAmt = 0;
     let bubblePulse = 0;
+    let pettingUntil = 0;
+    let giggleUntil = 0;
+    let squishAmt = 0;
+    let petHandPhase = 0;
+    let reactionKind = null;
+    let reactionUntil = 0;
+
+    function triggerReaction(kind, durMs = 1700, withSound = true) {
+      reactionKind = kind;
+      reactionUntil = performance.now() + durMs;
+      const bursts = {
+        spicy: ["🔥", "💨", "🥵", "🔥"],
+        sour: ["🍋", "😖", "⚡", "✨"],
+        cold: ["❄️", "🥶", "❄️", "✨"],
+        splash: ["🫧", "💧", "✨", "🫧"],
+      };
+      (bursts[kind] || []).forEach((sym, i) => {
+        setTimeout(() => spawnFx(sym, petX, 240 - i * 8, 24), i * 85);
+      });
+      if (withSound) effect(kind);
+    }
 
     const ball = { x: 235, y: 348, vx: 0, vy: 0, active: false };
     let lastCatchMs = 0;
+
+    function applyVolumes() {
+      if (!audio) return;
+      audio.setMusicVolume(musicOn ? musicVol / 100 : 0);
+      audio.setSfxVolume(soundOn ? sfxVol / 100 : 0);
+    }
 
     function ensureAudio() {
       if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         audio = new GameAudio(audioCtx);
+        applyVolumes();
         audioCtx.addEventListener("statechange", renderSoundButtons);
       }
       if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      applyVolumes();
       updateMusic();
     }
 
@@ -603,6 +684,8 @@
       updateMusic();
       $("petName").textContent = state.name;
       $("coinChip").textContent = `🪙 ${state.coins}`;
+      $("sandboxChip").hidden = !state.sandboxMode;
+      $("sandboxField").checked = Boolean(state.sandboxMode);
       $("recCatch").textContent = `Rekor: ${state.highScores.catch}`;
       $("recBubble").textContent = `Rekor: ${state.highScores.bubble}`;
 
@@ -689,7 +772,7 @@
     }
 
     // ---------- Render Falling Items (Smooth 60fps Extrapolation) ----------
-    const ITEM_GLYPHS = { apple: "🍎", berry: "🍓", star: "⭐", poop: "💩" };
+    const ITEM_GLYPHS = { apple: "🍎", berry: "🍓", star: "⭐", chili: "🌶️", icecream: "🍦", poop: "💩" };
 
     function renderCatchItems(now) {
       const layer = $("mgItemsLayer");
@@ -774,31 +857,102 @@
       }
 
       // Pet transforms & overlays
-      const bobY = pet?.isSleeping ? Math.sin(bouncePhase) * 2.5 : Math.abs(Math.sin(bouncePhase)) * -7;
+      const canPetAnim = !mgState.active && pet && pet.stage !== "egg" && !pet.isSleeping && !pet.daycare?.active;
+      const isPetting = canPetAnim && now < pettingUntil;
+      const isGiggling = canPetAnim && now < giggleUntil;
+      const activeReaction =
+        pet && pet.stage !== "egg" && !pet.isSleeping && !pet.daycare?.active && now < reactionUntil && !(mgState.active && mgState.stunned)
+          ? reactionKind
+          : null;
+      squishAmt = Math.max(0, squishAmt - dt * 3.6);
+
+      const bobY = pet?.isSleeping
+        ? Math.sin(bouncePhase) * 2.5
+        : activeReaction === "spicy"
+        ? Math.abs(Math.sin(now / 45)) * -24
+        : isGiggling
+        ? Math.abs(Math.sin(now / 75)) * -18
+        : Math.abs(Math.sin(bouncePhase)) * -7;
       wobbleAmt = Math.max(0, wobbleAmt - dt * 2.8);
       const rockAngle =
         mgState.active && mgState.stunned
           ? Math.sin(now / 35) * 16
+          : activeReaction === "splash"
+          ? Math.sin(now / 26) * 18
+          : activeReaction === "spicy"
+          ? Math.sin(now / 40) * 14
+          : activeReaction === "sour"
+          ? Math.sin(now / 28) * 12
+          : activeReaction === "cold"
+          ? Math.sin(now / 24) * 6
+          : isGiggling
+          ? Math.sin(now / 55) * 14
+          : isPetting
+          ? Math.sin(now / 110) * 7
           : now < moodUntil && moodOverride === "rock"
           ? Math.sin(now / 120) * 9
           : wobbleAmt > 0
           ? Math.sin(now / 45) * wobbleAmt * 14
           : Math.max(-10, Math.min(10, motionTiltX * 9));
 
-      $("petRoot").setAttribute("transform", `translate(${petX.toFixed(1)}, 342)`);
-      $("petBodyAnim").setAttribute("transform", `translate(0, ${bobY.toFixed(1)}) rotate(${rockAngle.toFixed(1)})`);
+      const shiverX = activeReaction === "cold" ? Math.sin(now / 20) * 7 : 0;
+      const sx =
+        activeReaction === "sour"
+          ? 0.86 + Math.sin(now / 30) * 0.08
+          : activeReaction === "spicy"
+          ? 0.94 + Math.sin(now / 45) * 0.06
+          : activeReaction === "splash"
+          ? 1 + Math.sin(now / 26) * 0.08
+          : isGiggling
+          ? 1 + Math.sin(now / 75) * 0.08
+          : isPetting
+          ? 1 + squishAmt * 0.09
+          : 1;
+      const sy =
+        activeReaction === "sour"
+          ? 1.12 - Math.sin(now / 30) * 0.06
+          : activeReaction === "spicy"
+          ? 1.07 - Math.sin(now / 45) * 0.06
+          : isGiggling
+          ? 1 - Math.sin(now / 75) * 0.08
+          : isPetting
+          ? 1 - squishAmt * 0.09
+          : 1;
+
+      $("petRoot").setAttribute("transform", `translate(${(petX + shiverX).toFixed(1)}, 342)`);
+      $("petBodyAnim").setAttribute(
+        "transform",
+        `translate(0, ${bobY.toFixed(1)}) rotate(${rockAngle.toFixed(1)}) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`
+      );
       $("dashAura").setAttribute("opacity", mgState.active && mgState.dashing ? "0.9" : "0");
       $("dizzyMark").setAttribute("opacity", mgState.active && mgState.stunned ? "1" : "0");
 
+      const petHand = $("petHand");
+      if (petHand) {
+        petHand.setAttribute("opacity", isPetting ? "1" : "0");
+        if (isPetting) {
+          petHandPhase += dt * 11;
+          const hx = Math.sin(petHandPhase) * 20;
+          const hy = Math.abs(Math.cos(petHandPhase)) * 6;
+          const hrot = Math.sin(petHandPhase) * 12;
+          $("petHandMove").setAttribute("transform", `translate(${hx.toFixed(1)}, ${hy.toFixed(1)}) rotate(${hrot.toFixed(1)} 0 -86)`);
+        }
+      }
+
       if (pet && pet.stage !== "egg") {
         const happy =
+          isPetting ||
+          isGiggling ||
           (mgState.active && !mgState.stunned) ||
           (now < moodUntil && (moodOverride === "happy" || moodOverride === "eat")) ||
           pet.stats.happiness > 86;
         paintFace({
           sleeping: pet.isSleeping,
           happy,
-          sad: pet.isSick || pet.stats.hunger < 25 || (mgState.active && mgState.stunned),
+          giggle: isGiggling,
+          petting: isPetting,
+          reaction: activeReaction,
+          sad: !isPetting && !isGiggling && !activeReaction && (pet.isSick || pet.stats.hunger < 25 || (mgState.active && mgState.stunned)),
         });
       }
 
@@ -846,6 +1000,10 @@
         spawnFx(`⭐ +${fx.delta}`, fx.x, fx.y, 22, "#eab308");
         beep(880, 0.09, "triangle", 0.07);
         setTimeout(() => beep(1174, 0.1, "triangle", 0.07), 70);
+      } else if (fx.kind === "chili" || fx.kind === "icecream") {
+        const icon = fx.kind === "chili" ? "🌶️" : "🍦";
+        spawnFx(`${icon} +${fx.delta}`, fx.x, fx.y, 22, fx.kind === "chili" ? "#ef4444" : "#0284c7");
+        if (fx.reaction) triggerReaction(fx.reaction, 950);
       } else if (fx.kind === "apple" || fx.kind === "berry") {
         spawnFx(`+${fx.delta}`, fx.x, fx.y, 20, "#16a34a");
         beep(640, 0.07, "sine", 0.055);
@@ -887,20 +1045,35 @@
         for (let i = 0; i < 8; i++) spawnFx("🌟", petX, 240, 26, "#f59e0b");
         showToast(ev.text || "Evolusi!");
       } else if (ev.type === "petted") {
-        moodOverride = "happy";
-        moodUntil = now + 900;
-        spawnFx("❤️", petX, 245, 22, ev.byColor || "#f43f5e");
-        beep(660, 0.07, "sine", 0.045);
+        pettingUntil = now + 950;
+        squishAmt = 1;
+        if (ev.byColor && $("petHandCuff")) $("petHandCuff").setAttribute("fill", ev.byColor);
+        if (ev.giggle) {
+          giggleUntil = now + 1450;
+          moodOverride = "happy";
+          moodUntil = now + 1500;
+          ["💖", "✨", "🎵", "😆", "💛"].forEach((sym, i) => {
+            setTimeout(() => spawnFx(sym, petX, 232 - i * 6, 26, ev.byColor || "#ec4899"), i * 65);
+          });
+          effect("giggle");
+        } else {
+          moodOverride = "happy";
+          moodUntil = now + 1000;
+          spawnFx(ev.streak >= 3 ? "💖" : "❤️", petX, 245, 24, ev.byColor || "#f43f5e");
+          if (ev.streak >= 2) spawnFx("✨", petX, 235, 18, "#facc15");
+          effect("purr");
+        }
       } else if (ev.type === "feed") {
         moodOverride = "eat";
         moodUntil = now + 1200;
         $("foodPile").setAttribute("opacity", "1");
         setTimeout(() => $("foodPile").setAttribute("opacity", "0"), 1500);
         spawnFx(ev.icon || "🍎", petX, 255, 24, "#ef4444");
-        effect("munch");
+        if (ev.reaction) triggerReaction(ev.reaction, 1800);
+        else effect("munch");
       } else if (ev.type === "clean") {
         for (let i = 0; i < (ev.mega ? 7 : 4); i++) spawnFx("🫧", petX, 270, 24, ev.byColor || "#0ea5e9");
-        beep(740, 0.08, "sine", 0.05);
+        triggerReaction("splash", 1050);
         if (ev.mega) showToast("Bersih berkilau!");
       } else if (ev.type === "ballThrow") {
         ball.active = true;
@@ -1026,6 +1199,36 @@
       socket.emit("setOfflinePolicy", { policy: e.target.value });
       e.target.blur();
     });
+    $("sandboxField").addEventListener("change", (e) => {
+      socket.emit("setSandboxMode", { enabled: e.target.checked });
+      showToast(e.target.checked ? "🌈 Mode Main Bebas aktif!" : "Mode Main Bebas dimatikan.");
+    });
+
+    $("musicVol").value = String(musicVol);
+    $("musicVolVal").textContent = `${musicVol}%`;
+    $("sfxVol").value = String(sfxVol);
+    $("sfxVolVal").textContent = `${sfxVol}%`;
+
+    $("musicVol").addEventListener("input", (e) => {
+      musicVol = Number(e.target.value);
+      $("musicVolVal").textContent = `${musicVol}%`;
+      try { localStorage.setItem("neo_music_vol", String(musicVol)); } catch {}
+      ensureAudio();
+      applyVolumes();
+    });
+    let sfxPreviewAt = 0;
+    $("sfxVol").addEventListener("input", (e) => {
+      sfxVol = Number(e.target.value);
+      $("sfxVolVal").textContent = `${sfxVol}%`;
+      try { localStorage.setItem("neo_sfx_vol", String(sfxVol)); } catch {}
+      ensureAudio();
+      applyVolumes();
+      const now = performance.now();
+      if (sfxVol > 0 && now - sfxPreviewAt > 220) {
+        sfxPreviewAt = now;
+        beep(660, 0.07, "triangle", 0.06);
+      }
+    });
 
     $("kick1").addEventListener("click", () => socket.emit("kickSlot", { slot: 1 }));
     $("kick2").addEventListener("click", () => socket.emit("kickSlot", { slot: 2 }));
@@ -1055,6 +1258,7 @@
     $("btnSound").addEventListener("click", () => {
       soundOn = !soundOn;
       savePref("neo_sfx", soundOn);
+      applyVolumes();
       renderSoundButtons();
     });
     $("btnMusic").addEventListener("click", () => {
@@ -1063,6 +1267,7 @@
       musicOn = !musicOn;
       savePref("neo_music", musicOn);
       ensureAudio();
+      applyVolumes();
       renderSoundButtons();
     });
     renderSoundButtons();
@@ -1114,6 +1319,73 @@
     window.addEventListener("keyup", (e) => {
       if (e.code === "ArrowLeft" || e.code === "KeyA") { keyL = false; syncHostDir(); }
       else if (e.code === "ArrowRight" || e.code === "KeyD") { keyR = false; syncHostDir(); }
+    });
+
+    // Benda-benda interaktif di kamar (bebek karet, lampu, jendela, tanaman, rak)
+    function bounceToy(el) {
+      el.classList.remove("toy-bounce");
+      void el.getBoundingClientRect();
+      el.classList.add("toy-bounce");
+    }
+
+    let lampOn = false;
+    $("roomLamp").addEventListener("pointerdown", (e) => {
+      if (mgState.active) return;
+      e.stopPropagation();
+      ensureAudio();
+      lampOn = !lampOn;
+      $("lampGlow").setAttribute("opacity", lampOn ? "0.42" : "0");
+      $("lampBulb").setAttribute("fill", lampOn ? "#fde047" : "#e2e8f0");
+      effect("click");
+      spawnFx(lampOn ? "💡" : "🌙", 445, 110, 22, "#facc15");
+    });
+
+    $("toyDuck").addEventListener("pointerdown", (e) => {
+      if (mgState.active) return;
+      e.stopPropagation();
+      ensureAudio();
+      bounceToy($("toyDuckBody"));
+      effect("quack");
+      spawnFx("🦆", 188, 318, 22, "#eab308");
+      spawnFx("🎵", 210, 305, 18, "#f97316");
+      moodOverride = "happy";
+      moodUntil = performance.now() + 1000;
+    });
+
+    let flowerTimer = null;
+    $("roomPlant").addEventListener("pointerdown", (e) => {
+      if (mgState.active) return;
+      e.stopPropagation();
+      ensureAudio();
+      bounceToy($("roomPlant"));
+      $("plantFlowers").setAttribute("opacity", "1");
+      effect("boing");
+      spawnFx("🌸", 76, 212, 20, "#ec4899");
+      clearTimeout(flowerTimer);
+      flowerTimer = setTimeout(() => $("plantFlowers").setAttribute("opacity", "0"), 2400);
+    });
+
+    $("roomShelf").addEventListener("pointerdown", (e) => {
+      if (mgState.active) return;
+      e.stopPropagation();
+      ensureAudio();
+      effect("twinkle");
+      spawnFx("🎵", 548, 86, 22, "#6366f1");
+      setTimeout(() => spawnFx("🎶", 590, 78, 20, "#ec4899"), 120);
+    });
+
+    $("roomWindow").addEventListener("pointerdown", (e) => {
+      if (mgState.active) return;
+      e.stopPropagation();
+      ensureAudio();
+      const theme = pet?.shop?.theme || "sunny";
+      const night = pet?.isSleeping || ROOM_THEMES[theme]?.night;
+      const visitor = $("winVisitor");
+      visitor.textContent = night ? "🌠" : theme === "ocean" ? "🐠" : theme === "sakura" ? "🦋" : "🐦";
+      visitor.classList.remove("win-glide");
+      void visitor.getBoundingClientRect();
+      visitor.classList.add("win-glide");
+      effect(night ? "twinkle" : theme === "ocean" ? "splash" : "chirp");
     });
 
     let hostDragging = false;

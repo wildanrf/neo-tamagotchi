@@ -231,6 +231,31 @@
 
     // Chippy di layar HP melompat senang setelah dirawat
     let happyUntil = 0;
+    let pettingUntil = 0;
+    let giggleUntil = 0;
+    let reactionKind = null;
+    let reactionUntil = 0;
+    let petTimer = null;
+    let rxTimer = null;
+
+    function showReaction(kind, durMs = 1600) {
+      reactionKind = kind;
+      reactionUntil = performance.now() + durMs;
+      const svg = $("petSvg");
+      svg.classList.remove("rx-spicy", "rx-sour", "rx-cold", "rx-splash");
+      void svg.getBoundingClientRect();
+      svg.classList.add(`rx-${kind}`);
+      vibrate(kind === "spicy" ? [30, 30, 30, 30, 40] : [20, 25, 25]);
+      paintPad();
+      clearTimeout(rxTimer);
+      rxTimer = setTimeout(() => {
+        if (performance.now() >= reactionUntil) {
+          reactionKind = null;
+          svg.classList.remove("rx-spicy", "rx-sour", "rx-cold", "rx-splash");
+          paintPad();
+        }
+      }, durMs + 50);
+    }
     function cheer() {
       happyUntil = performance.now() + 1300;
       const svg = $("petSvg");
@@ -239,6 +264,29 @@
       svg.classList.add("hop");
       paintPad();
       setTimeout(paintPad, 1350);
+    }
+
+    function showPetting({ byColor, giggle } = {}) {
+      const now = performance.now();
+      happyUntil = Math.max(happyUntil, now + (giggle ? 1500 : 1000));
+      pettingUntil = now + 950;
+      if (giggle) giggleUntil = now + 1450;
+      if (byColor && $("petHandCuff")) $("petHandCuff").setAttribute("fill", byColor);
+      const svg = $("petSvg");
+      svg.classList.add("petting");
+      if (giggle) {
+        svg.classList.remove("giggle");
+        void svg.getBoundingClientRect();
+        svg.classList.add("giggle");
+        vibrate([25, 35, 40]);
+      }
+      paintPad();
+      clearTimeout(petTimer);
+      petTimer = setTimeout(() => {
+        if (performance.now() >= pettingUntil) svg.classList.remove("petting");
+        if (performance.now() >= giggleUntil) svg.classList.remove("giggle");
+        paintPad();
+      }, giggle ? 1500 : 1000);
     }
 
     function updatePartnerUI() {
@@ -311,14 +359,25 @@
       if (!pet) return;
       const need = chippyNeed(pet);
       const away = Boolean(pet.daycare?.active);
-      const happy = performance.now() < happyUntil || pet.stats.happiness > 86;
+      const now = performance.now();
+      const isPetting = !away && pet.stage !== "egg" && !pet.isSleeping && now < pettingUntil;
+      const isGiggling = !away && pet.stage !== "egg" && !pet.isSleeping && now < giggleUntil;
+      const activeReaction = !away && pet.stage !== "egg" && !pet.isSleeping && now < reactionUntil ? reactionKind : null;
+      const happy = isPetting || isGiggling || now < happyUntil || pet.stats.happiness > 86;
       paintChippy(pet);
       // Chippy dewasa lebih besar, jadi bidang gambarnya ikut melebar agar telinga dan halo tidak terpotong
       const grown = pet.stage === "adult";
       $("touchPad").classList.toggle("grown", grown);
-      $("petSvg").setAttribute("viewBox", grown ? "-102 -152 204 180" : "-95 -118 190 146");
+      $("petSvg").setAttribute("viewBox", grown ? "-102 -162 204 190" : "-95 -126 190 154");
       if (pet.stage !== "egg") {
-        paintFace({ sleeping: pet.isSleeping || away, happy, sad: pet.isSick || pet.stats.hunger < 25 });
+        paintFace({
+          sleeping: pet.isSleeping || away,
+          happy,
+          giggle: isGiggling,
+          petting: isPetting,
+          reaction: activeReaction,
+          sad: !isPetting && !isGiggling && !activeReaction && (pet.isSick || pet.stats.hunger < 25),
+        });
       }
       $("touchPad").classList.toggle("night", pet.isSleeping && !away);
       $("touchPad").classList.toggle("asking", Boolean(need));
@@ -475,7 +534,13 @@
         vibrate([80, 50, 120]);
         showPartnerBanner(ev.text, "#facc15");
         cheer();
-      } else if (["petted", "feed", "clean", "heal", "ballCatch"].includes(ev.type)) {
+      } else if (ev.type === "petted") {
+        showPetting(ev);
+      } else if (ev.type === "feed" && ev.reaction) {
+        showReaction(ev.reaction, 1700);
+      } else if (ev.type === "clean") {
+        showReaction("splash", 1000);
+      } else if (["feed", "heal", "ballCatch"].includes(ev.type)) {
         cheer();
       } else if (ev.type === "notice" || ev.type === "daycare") {
         showPartnerBanner(ev.text, "#f59e0b");

@@ -89,7 +89,22 @@ button { cursor: pointer; border: none; font-weight: 700; color: inherit; touch-
 .touch-pad.asking .pad-title { background: #ffffff; border: 3px solid var(--ink); border-radius: 99px; padding: 2px 18px 0; margin-top: 8px; }
 .pet-svg { flex: 1; min-height: 0; width: 100%; pointer-events: none; }
 .pet-svg.hop { animation: hop 0.5s ease-out 2; }
+.pet-svg.petting #petHand { opacity: 1; }
+.pet-svg.petting #petHandMove { transform-origin: 0px -86px; animation: handRub 0.45s ease-in-out infinite; }
+.pet-svg.petting #petBodyAnim { transform-origin: 0px 14px; animation: squish 0.35s ease-out; }
+.pet-svg.giggle { animation: giggleHop 0.28s ease-in-out 5; }
+.pet-svg.rx-spicy { animation: spicyHop 0.22s ease-in-out 7; }
+.pet-svg.rx-sour { animation: sourScrunch 0.22s ease-in-out 7; }
+.pet-svg.rx-cold { animation: coldShiver 0.14s linear 11; }
+.pet-svg.rx-splash { animation: splashShake 0.18s ease-in-out 5; }
 @keyframes hop { 40% { transform: translateY(-14px); } }
+@keyframes handRub { 0%, 100% { transform: translate(-16px, 4px) rotate(-10deg); } 50% { transform: translate(16px, 1px) rotate(10deg); } }
+@keyframes squish { 35% { transform: scale(1.07, 0.93); } }
+@keyframes giggleHop { 0%, 100% { transform: translateY(0) rotate(0deg); } 30% { transform: translateY(-14px) rotate(-8deg); } 70% { transform: translateY(-10px) rotate(8deg); } }
+@keyframes spicyHop { 0%, 100% { transform: translateY(0) rotate(0deg); } 45% { transform: translateY(-18px) rotate(-10deg); } 80% { transform: translateY(-6px) rotate(10deg); } }
+@keyframes sourScrunch { 0%, 100% { transform: scale(1, 1) rotate(0deg); } 50% { transform: scale(0.88, 1.1) rotate(-9deg); } }
+@keyframes coldShiver { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+@keyframes splashShake { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
 .pad-hint { font-size: 1rem; font-weight: 500; padding-bottom: 6px; pointer-events: none; text-align: center; line-height: 1.2; }
 .tilt-dot { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: var(--shell-edge); left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; opacity: 0; }
 .sensor-live .tilt-dot { opacity: 0.6; }
@@ -174,5 +189,5 @@ button { cursor: pointer; border: none; font-weight: 700; color: inherit; touch-
 .mg-res-row button:disabled { opacity: 0.45; }
 /* Saat bermain, menu lain disembunyikan agar tidak salah tekan */
 .playing #careBar, .playing #homeMenu { display: none; }
-@media (prefers-reduced-motion: reduce) { .pet-svg.hop { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pet-svg.hop, .pet-svg.giggle, .pet-svg.rx-spicy, .pet-svg.rx-sour, .pet-svg.rx-cold, .pet-svg.rx-splash, .pet-svg.petting #petHandMove, .pet-svg.petting #petBodyAnim { animation: none; } }
 #homeMenu { display: flex; flex-direction: column; gap: 10px; }

@@ -1,0 +1,1492 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Neo Tamagotchi — Chippy</title>
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Chippy" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="stylesheet" href="./ui.css" />
+  <link rel="stylesheet" href="./host.css" />
+  <link rel="stylesheet" href="./shop.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">Neo Tamagotchi</div>
+      <span class="chip coin" id="coinChip">🪙 0</span>
+      <span class="chip sandbox" id="sandboxChip" hidden>🌈 Main Bebas</span>
+      <button class="tool install" id="btnInstall" hidden>📲 Pasang</button>
+      <button class="tool" id="btnMotion" hidden>📱 Sensor</button>
+      <button class="tool" id="btnFullscreen" title="Tekan F">⛶ Layar Penuh</button>
+      <button class="tool" id="btnMusic">🎵 Musik</button>
+      <button class="tool" id="btnSound">🔊 Efek</button>
+      <button class="tool" id="btnSettings">⚙️ Pengaturan</button>
+    </header>
+
+    <main class="stage-col">
+      <div class="room-card" id="roomCard">
+        <div class="stage">
+          <div class="toast" id="toast" role="status"></div>
+          <div class="ping-bubble" id="pingBubble"></div>
+
+          <div class="daycare-banner" id="daycareBanner">
+            <span id="daycareText"></span>
+            <button class="btn-main" id="btnPickup">👋 Jemput</button>
+          </div>
+
+          <div class="mg-hud" id="mgHud">
+            <div>
+              <span class="mg-pill" id="mgScorePill">Skor: 0</span>
+              <span class="mg-pill boost" id="mgBoostPill" style="display:none;">💕 Kompak!</span>
+            </div>
+            <div>
+              <span class="mg-pill" id="mgTimePill">⏱️ 25</span>
+              <button class="mg-stop-btn" id="btnStopMg">✖ Keluar</button>
+            </div>
+          </div>
+          <div class="mg-countdown" id="mgCountdown"><strong id="mgCountNum">3</strong><span id="mgCountText"></span></div>
+
+          <div class="mg-result" id="mgResult">
+            <div class="mg-result-card">
+              <h3 id="resTitle">Selesai!</h3>
+              <p class="mg-result-sub" id="resSub"></p>
+              <div class="mg-rewards" id="resRewards"></div>
+              <div class="res-actions">
+                <button class="btn-main" id="btnReplayMg">🔁 Main Lagi</button>
+                <button class="btn-main close" id="btnCloseRes">✖ Tutup</button>
+              </div>
+            </div>
+          </div>
+
+          <svg id="roomSvg" viewBox="0 0 760 440" aria-label="Kamar Chippy">
+          <defs>
+            <linearGradient id="wallDay" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fef9c3" />
+              <stop offset="100%" stop-color="#fde68a" />
+            </linearGradient>
+            <linearGradient id="floorDay" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#eab308" />
+              <stop offset="100%" stop-color="#ca8a04" />
+            </linearGradient>
+            <linearGradient id="skyDay" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#38bdf8" />
+              <stop offset="100%" stop-color="#bae6fd" />
+            </linearGradient>
+            <linearGradient id="skyNight" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#0f172a" />
+              <stop offset="100%" stop-color="#312e81" />
+            </linearGradient>
+            <radialGradient id="bubbleGrad" cx="35%" cy="30%" r="65%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9" />
+              <stop offset="45%" stop-color="#7dd3fc" stop-opacity="0.45" />
+              <stop offset="80%" stop-color="#f472b6" stop-opacity="0.4" />
+              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.72" />
+            </radialGradient>
+          </defs>
+
+          <rect x="0" y="0" width="760" height="290" fill="url(#wallDay)" />
+          <g id="wallStripes" fill="#f59e0b" opacity="0.06">
+            <rect x="40" y="0" width="24" height="290" />
+            <rect x="120" y="0" width="24" height="290" />
+            <rect x="200" y="0" width="24" height="290" />
+            <rect x="280" y="0" width="24" height="290" />
+            <rect x="360" y="0" width="24" height="290" />
+            <rect x="440" y="0" width="24" height="290" />
+            <rect x="520" y="0" width="24" height="290" />
+            <rect x="600" y="0" width="24" height="290" />
+            <rect x="680" y="0" width="24" height="290" />
+          </g>
+
+          <rect x="0" y="290" width="760" height="150" fill="url(#floorDay)" />
+          <g id="floorPlanks" stroke="#a16207" stroke-width="2" opacity="0.28">
+            <line x1="0" y1="322" x2="760" y2="322" />
+            <line x1="0" y1="358" x2="760" y2="358" />
+            <line x1="0" y1="398" x2="760" y2="398" />
+          </g>
+          <rect id="baseboard" x="0" y="282" width="760" height="14" fill="#d97706" />
+          <g id="themeDecor"></g>
+          <ellipse id="rug" cx="380" cy="368" rx="175" ry="38" fill="#fef3c7" stroke="#f59e0b" stroke-width="4" opacity="0.92" />
+
+          <!-- Window -->
+          <g id="roomWindow" class="room-toy" transform="translate(215, 42)">
+            <rect x="0" y="0" width="190" height="146" rx="10" fill="url(#skyDay)" stroke="#b45309" stroke-width="8" id="winSkyRect" />
+            <g id="daySky">
+              <circle cx="145" cy="36" r="18" fill="#fde047" />
+              <ellipse cx="70" cy="52" rx="28" ry="12" fill="#ffffff" opacity="0.92" />
+              <ellipse cx="88" cy="48" rx="20" ry="10" fill="#ffffff" opacity="0.92" />
+            </g>
+            <g id="nightSky" opacity="0">
+              <circle cx="140" cy="40" r="16" fill="#fef08a" />
+              <circle cx="148" cy="35" r="14" fill="#1e293b" />
+              <circle cx="40" cy="34" r="2.2" fill="#fef9c3" />
+              <circle cx="85" cy="24" r="1.8" fill="#ffffff" />
+              <circle cx="62" cy="70" r="2" fill="#fef9c3" />
+              <circle cx="112" cy="82" r="1.6" fill="#ffffff" />
+            </g>
+            <text id="winVisitor" x="14" y="64" font-size="28" opacity="0"></text>
+            <line x1="95" y1="0" x2="95" y2="146" stroke="#b45309" stroke-width="5" />
+            <line x1="0" y1="73" x2="190" y2="73" stroke="#b45309" stroke-width="5" />
+            <path d="M -14 -4 Q 18 55 4 148 L -14 148 Z" fill="#99f6e4" stroke="#0d9488" stroke-width="2" />
+            <path d="M 204 -4 Q 172 55 186 148 L 204 148 Z" fill="#99f6e4" stroke="#0d9488" stroke-width="2" />
+          </g>
+
+          <!-- Lampu Dinding Interaktif -->
+          <g id="roomLamp" class="room-toy" transform="translate(445, 118)">
+            <circle id="lampGlow" cx="0" cy="18" r="56" fill="#fef08a" opacity="0" pointer-events="none" />
+            <rect x="-4" y="-22" width="8" height="20" rx="3" fill="#b45309" />
+            <path d="M -22 14 L -13 -6 L 13 -6 L 22 14 Z" fill="#fde047" stroke="#b45309" stroke-width="2.5" stroke-linejoin="round" />
+            <circle id="lampBulb" cx="0" cy="18" r="7" fill="#fef9c3" stroke="#b45309" stroke-width="2" />
+            <line x1="12" y1="14" x2="12" y2="30" stroke="#78350f" stroke-width="2" />
+            <circle cx="12" cy="32" r="3.5" fill="#f59e0b" stroke="#78350f" stroke-width="1.5" />
+          </g>
+
+          <!-- Shelf -->
+          <g id="roomShelf" class="room-toy" transform="translate(505, 86)">
+            <rect x="0" y="34" width="130" height="10" rx="4" fill="#b45309" />
+            <rect x="18" y="4" width="22" height="30" rx="6" fill="#fda4af" stroke="#9f1239" stroke-width="2" />
+            <rect x="50" y="10" width="26" height="24" rx="5" fill="#93c5fd" stroke="#1e40af" stroke-width="2" />
+            <circle cx="98" cy="20" r="12" fill="#86efac" stroke="#166534" stroke-width="2" />
+            <rect x="90" y="25" width="16" height="9" fill="#d97706" rx="2" />
+          </g>
+
+          <!-- Frame -->
+          <g transform="translate(65, 92)">
+            <rect x="0" y="0" width="84" height="72" rx="6" fill="#ffffff" stroke="#b45309" stroke-width="5" />
+            <path d="M 12 56 L 34 26 L 52 46 L 62 36 L 74 56 Z" fill="#86efac" />
+            <circle cx="62" cy="18" r="7" fill="#facc15" />
+          </g>
+
+          <!-- Plant -->
+          <g id="roomPlant" class="room-toy" transform="translate(46, 224)">
+            <path d="M 12 42 L 48 42 L 42 78 L 18 78 Z" fill="#ea580c" stroke="#9a3412" stroke-width="2.5" />
+            <ellipse cx="30" cy="42" rx="20" ry="6" fill="#c2410c" />
+            <path d="M 30 40 Q 8 22 10 4 Q 26 14 30 40 Z" fill="#22c55e" stroke="#15803d" stroke-width="2" />
+            <path d="M 30 40 Q 52 16 54 2 Q 36 12 30 40 Z" fill="#4ade80" stroke="#15803d" stroke-width="2" />
+            <path d="M 30 40 Q 22 8 30 -8 Q 40 8 30 40 Z" fill="#16a34a" stroke="#14532d" stroke-width="2" />
+            <g id="plantFlowers" opacity="0">
+              <text x="6" y="10" font-size="18">🌸</text>
+              <text x="36" y="8" font-size="18">🌼</text>
+              <text x="20" y="-6" font-size="18">🌺</text>
+            </g>
+          </g>
+
+          <!-- Bed -->
+          <g transform="translate(88, 316)">
+            <ellipse cx="52" cy="36" rx="58" ry="22" fill="#0284c7" stroke="#0c4a6e" stroke-width="3" />
+            <ellipse cx="52" cy="30" rx="44" ry="15" fill="#7dd3fc" />
+          </g>
+
+          <!-- Mainan Bebek Karet Interaktif -->
+          <g id="toyDuck" class="room-toy" transform="translate(182, 348)">
+            <g id="toyDuckBody">
+              <ellipse cx="0" cy="14" rx="18" ry="5" fill="rgba(15,23,42,0.16)" />
+              <ellipse cx="0" cy="4" rx="17" ry="12" fill="#facc15" stroke="#a16207" stroke-width="2.2" />
+              <circle cx="9" cy="-8" r="10" fill="#facc15" stroke="#a16207" stroke-width="2.2" />
+              <path d="M 18 -9 L 27 -6 L 18 -3 Z" fill="#f97316" stroke="#9a3412" stroke-width="1.8" stroke-linejoin="round" />
+              <circle cx="12" cy="-10" r="2.2" fill="#0f172a" />
+              <path d="M -8 2 Q 0 10 8 2" fill="none" stroke="#ca8a04" stroke-width="2.2" stroke-linecap="round" />
+            </g>
+          </g>
+
+          <!-- Pet House -->
+          <g transform="translate(566, 210)">
+            <rect x="16" y="42" width="128" height="90" rx="6" fill="#f59e0b" stroke="#78350f" stroke-width="3" />
+            <path d="M 4 48 L 80 -6 L 156 48 Z" fill="#ea580c" stroke="#7c2d12" stroke-width="3" />
+            <path d="M 52 132 L 52 80 Q 80 56 108 80 L 108 132 Z" fill="#451a03" />
+            <rect x="66" y="20" width="28" height="12" rx="4" fill="#fef3c7" stroke="#78350f" stroke-width="2" />
+            <!-- Chippy mengintip dari rumah saat dititipkan -->
+            <g id="housePeek" style="display:none;">
+              <ellipse class="chippy-fur" cx="70" cy="86" rx="5" ry="13" transform="rotate(-12 70 86)" fill="#5eead4" stroke="#0f766e" stroke-width="2" />
+              <ellipse class="chippy-fur" cx="90" cy="86" rx="5" ry="13" transform="rotate(12 90 86)" fill="#5eead4" stroke="#0f766e" stroke-width="2" />
+              <ellipse class="chippy-fur" cx="80" cy="112" rx="21" ry="19" fill="#5eead4" stroke="#0f766e" stroke-width="2.5" />
+              <path d="M 68 109 Q 72 104 76 109 M 84 109 Q 88 104 92 109 M 76 116 Q 80 120 84 116" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round" />
+            </g>
+          </g>
+
+          <!-- Food Bowl -->
+          <g transform="translate(490, 342)">
+            <path d="M 6 12 L 54 12 L 60 32 L 0 32 Z" fill="#f43f5e" stroke="#881337" stroke-width="2.5" />
+            <ellipse cx="30" cy="12" rx="24" ry="7" fill="#78350f" />
+            <g id="foodPile" opacity="0">
+              <circle cx="20" cy="10" r="5" fill="#d97706" />
+              <circle cx="31" cy="7" r="5" fill="#b45309" />
+              <circle cx="40" cy="11" r="5" fill="#d97706" />
+            </g>
+          </g>
+
+          <g id="poopLayer"></g>
+
+          <!-- Pet / Egg -->
+          <g id="petRoot" transform="translate(380, 342)">
+            <ellipse id="petShadow" cx="0" cy="24" rx="46" ry="12" fill="rgba(15, 23, 42, 0.18)" />
+            <!-- Dash Aura Ring -->
+            <circle id="dashAura" cx="0" cy="-24" r="62" fill="none" stroke="#38bdf8" stroke-width="5" stroke-dasharray="14 8" opacity="0" />
+            <g id="petBodyAnim"></g>
+            <g id="needBubble" transform="translate(66, -112)" style="display:none;">
+              <circle cx="-22" cy="30" r="5" fill="#ffffff" stroke="#1e293b" stroke-width="2.5" />
+              <circle cx="0" cy="0" r="27" fill="#ffffff" stroke="#1e293b" stroke-width="3" />
+              <text id="needIcon" x="0" y="11" text-anchor="middle" font-size="30"></text>
+            </g>
+          </g>
+
+          <!-- Ball -->
+          <g id="ballObj" transform="translate(235, 348)">
+            <circle id="ballRing" cx="0" cy="0" r="22" fill="none" stroke="#0ea5e9" stroke-width="3" opacity="0" />
+            <circle cx="0" cy="0" r="18" fill="#ffffff" stroke="#1e293b" stroke-width="2.5" />
+            <path d="M -18 0 A 18 18 0 0 1 0 -18 L 0 0 Z" fill="#0ea5e9" />
+            <path d="M 18 0 A 18 18 0 0 1 0 18 L 0 0 Z" fill="#f59e0b" />
+            <circle cx="0" cy="0" r="5" fill="#f43f5e" />
+          </g>
+
+          <!-- Mini-Game Layer (Falling Items + Giant Bubble) -->
+          <g id="mgItemsLayer"></g>
+          <g id="mgBubbleGroup" style="display:none;" transform="translate(380, 195)">
+            <circle id="giantBubble" cx="0" cy="0" r="32" fill="url(#bubbleGrad)" stroke="#38bdf8" stroke-width="4" />
+            <ellipse id="bubbleShine" cx="-14" cy="-16" rx="10" ry="6" transform="rotate(-30 -14 -16)" fill="#ffffff" opacity="0.75" />
+            <text id="bubblePctText" x="0" y="8" text-anchor="middle" font-size="24" font-weight="900" fill="#0f172a">0%</text>
+          </g>
+
+          <g id="fxLayer"></g>
+          <rect id="nightShade" class="night-shade" x="0" y="0" width="760" height="440" fill="#0f172a" opacity="0" pointer-events="none" />
+        </svg>
+        </div>
+        <div id="careBar"></div>
+        <div class="touch-mg-bar" id="touchCatchBar">
+          <div class="touch-steer-row">
+            <button type="button" class="touch-btn steer" id="tLeft">◀ KIRI</button>
+            <button type="button" class="touch-btn dash" id="tDash">⚡ DASH</button>
+            <button type="button" class="touch-btn steer" id="tRight">KANAN ▶</button>
+          </div>
+        </div>
+        <div class="touch-mg-bar" id="touchBubbleBar">
+          <button type="button" class="touch-btn pump" id="tPump">🫧 KETUK CEPAT!</button>
+        </div>
+        <div class="fs-tools">
+          <span id="fsCoins"></span>
+          <button id="fsCatch">🍎 Tangkap</button>
+          <button id="fsBubble">🫧 Gelembung</button>
+          <button id="fsShop">🛍️ Toko</button>
+          <button id="fsExit">✖ Keluar</button>
+        </div>
+      </div>
+
+      <div class="play-row">
+        <button class="play-card catch" id="btnStartCatch"><span>🍎</span><span>Tangkap Camilan<small id="recCatch"></small></span></button>
+        <button class="play-card bubble" id="btnStartBubble"><span>🫧</span><span>Gelembung Raksasa<small id="recBubble"></small></span></button>
+        <button class="play-card shop" id="btnShop"><span>🛍️</span><span>Toko</span></button>
+        <button class="play-card home" id="btnDaycare"><span>🏠</span><span id="daycareLabel">Titipkan</span></button>
+      </div>
+    </main>
+
+    <aside class="sidebar">
+      <section class="card">
+        <div class="pet-head">
+          <span class="pet-title" id="petName">Chippy</span>
+          <span class="stage-pill" id="petStage">Telur</span>
+        </div>
+        <div class="track"><i id="evoFill"></i></div>
+        <div id="evoText"></div>
+      </section>
+
+      <section class="card">
+        <h2>🎯 Misi hari ini</h2>
+        <div class="missions">
+          <div class="mission-item" id="mFeedTwo"><span>🍎 Beri makan 2x</span><span id="mFeedVal">0/2</span></div>
+          <div class="mission-item" id="mGiggle"><span>❤️ Elus sampai tertawa</span><span id="mGiggleVal">0/1</span></div>
+          <div class="mission-item" id="mPlayMg"><span>🎮 Main 1 mini-game</span><span id="mPlayVal">0/1</span></div>
+        </div>
+      </section>
+    </aside>
+
+    <details class="card grownups">
+      <summary>Catatan untuk orang tua</summary>
+      <div class="grownups-grid">
+        <div>
+          <h3>Kondisi Chippy</h3>
+          <p id="petFacts" style="margin-top:6px;"></p>
+          <p style="margin-top:10px; color:var(--muted); font-size:0.95rem;">Mode Aplikasi Mandiri (PWA): progres tersimpan otomatis di perangkat ini dan bisa dimainkan offline.</p>
+        </div>
+        <div>
+          <h3>Aktivitas terakhir</h3>
+          <ul class="log-list" id="logList"></ul>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <dialog class="shop-dialog" id="settingsDialog" aria-label="Pengaturan" style="width:min(480px, calc(100vw - 20px));">
+    <div class="shop-head"><div class="shop-head-row"><h2>⚙️ Pengaturan</h2><button class="shop-close" id="btnCloseSettings">Tutup</button></div></div>
+    <div class="settings">
+      <form id="renameForm">
+        <label for="nameField">Nama peliharaan</label>
+        <div class="row"><input id="nameField" maxlength="14" autocomplete="off" /><button class="btn-main">Simpan</button></div>
+      </form>
+      <div>
+        <label for="speedField">Kecepatan waktu</label>
+        <select id="speedField"><option value="normal">Santai, untuk sehari-hari</option><option value="demo">Demo Cepat, untuk mencoba-coba</option></select>
+      </div>
+      <div>
+        <label for="offlinePolicy">Saat laptop dimatikan</label>
+        <select id="offlinePolicy"><option value="safe">Penitipan Aman (kondisi tidak berubah)</option><option value="light">Simulasi Ringan (turun perlahan)</option></select>
+      </div>
+      <div class="sensory-box">
+        <h3>🌈 Opsi ramah sensorik</h3>
+        <div>
+          <label for="musicVol">Volume musik</label>
+          <div class="vol-row"><input type="range" id="musicVol" min="0" max="100" step="5" value="80" /><span class="vol-val" id="musicVolVal">80%</span></div>
+        </div>
+        <div>
+          <label for="sfxVol">Volume efek suara</label>
+          <div class="vol-row"><input type="range" id="sfxVol" min="0" max="100" step="5" value="80" /><span class="vol-val" id="sfxVolVal">80%</span></div>
+        </div>
+        <div>
+          <label class="toggle-row"><input type="checkbox" id="sandboxField" /><span>Mode Main Bebas (tanpa sakit)</span></label>
+          <p style="margin-top:4px;">Chippy tidak akan jatuh sakit dan kondisinya tetap aman (minimal 50%), cocok untuk bermain santai.</p>
+        </div>
+      </div>
+      <div class="row"><p>Ulangi misi hari ini. Hadiah tetap sekali sehari.</p><button class="tool" id="btnResetMission">Ulangi misi</button></div>
+      <div>
+        <label>Cadangan progres (pindah HP / laptop)</label>
+        <div class="save-row">
+          <button type="button" class="tool" id="btnExportSave">💾 Simpan File</button>
+          <button type="button" class="tool" id="btnImportSave">📂 Muat File</button>
+        </div>
+        <input type="file" id="importFile" accept="application/json" hidden />
+      </div>
+      <div>
+        <button class="btn-danger" id="btnReset" style="width:100%;"><span>Tahan untuk mulai dari telur baru</span></button>
+        <p style="margin-top:6px;">Koin, rekor, dan barang toko tetap tersimpan.</p>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="./local-engine.js"></script>
+  <script src="./shop.js"></script>
+  <script src="./chippy.js"></script>
+  <script src="./audio.js"></script>
+  <script>
+    const socket = createLocalSocket();
+    const $ = (id) => document.getElementById(id);
+    $("petBodyAnim").innerHTML = CHIPPY_ART;
+    const careBar = createCareBar($("careBar"), (action) => {
+      if (action === "warm") socket.emit("petStroke");
+      else socket.emit("petAction", { action });
+    });
+
+    let pet = null;
+    let currentSlots = { 1: null, 2: null };
+    let mgState = { active: false, type: null, items: [], result: null };
+    let mgUpdatedAt = performance.now();
+    let lastMgType = "catch";
+    const readPref = (key) => { try { return localStorage.getItem(key) !== "off"; } catch { return true; } };
+    const savePref = (key, on) => { try { localStorage.setItem(key, on ? "on" : "off"); } catch {} };
+    const readVol = (key, fallback = 80) => {
+      try {
+        const v = Number(localStorage.getItem(key));
+        return Number.isFinite(v) && localStorage.getItem(key) !== null ? Math.max(0, Math.min(100, v)) : fallback;
+      } catch { return fallback; }
+    };
+    let soundOn = readPref("neo_sfx");
+    let musicOn = readPref("neo_music");
+    let musicVol = readVol("neo_music_vol", 80);
+    let sfxVol = readVol("neo_sfx_vol", 80);
+    let audioCtx = null;
+    let audio = null;
+
+    let petX = 380;
+    let targetX = 380;
+    let motionTiltX = 0;
+    let bouncePhase = 0;
+    let moodOverride = null;
+    let moodUntil = 0;
+    let wobbleAmt = 0;
+    let bubblePulse = 0;
+    let pettingUntil = 0;
+    let giggleUntil = 0;
+    let squishAmt = 0;
+    let petHandPhase = 0;
+    let reactionKind = null;
+    let reactionUntil = 0;
+
+    function triggerReaction(kind, durMs = 1700, withSound = true) {
+      reactionKind = kind;
+      reactionUntil = performance.now() + durMs;
+      const bursts = {
+        spicy: ["🔥", "💨", "🥵", "🔥"],
+        sour: ["🍋", "😖", "⚡", "✨"],
+        cold: ["❄️", "🥶", "❄️", "✨"],
+        splash: ["🫧", "💧", "✨", "🫧"],
+      };
+      (bursts[kind] || []).forEach((sym, i) => {
+        setTimeout(() => spawnFx(sym, petX, 240 - i * 8, 24), i * 85);
+      });
+      if (withSound) effect(kind);
+    }
+
+    const ball = { x: 235, y: 348, vx: 0, vy: 0, active: false };
+    let lastCatchMs = 0;
+
+    function applyVolumes() {
+      if (!audio) return;
+      audio.setMusicVolume(musicOn ? musicVol / 100 : 0);
+      audio.setSfxVolume(soundOn ? sfxVol / 100 : 0);
+    }
+
+    function ensureAudio() {
+      if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        audio = new GameAudio(audioCtx);
+        applyVolumes();
+        audioCtx.addEventListener("statechange", renderSoundButtons);
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      applyVolumes();
+      updateMusic();
+    }
+
+    function renderSoundButtons() {
+      // Browser baru mengizinkan suara setelah halaman diklik sekali
+      const locked = !audioCtx || audioCtx.state !== "running";
+      $("btnMusic").textContent = !musicOn ? "🎵 Musik mati" : locked ? "🎵 Nyalakan musik" : "🎵 Musik";
+      $("btnSound").textContent = soundOn ? "🔊 Efek" : "🔇 Efek mati";
+    }
+
+    // Memilih lagu sesuai keadaan: mini-game, tidur, dititipkan, atau siang (mengikuti tema kamar)
+    function updateMusic() {
+      if (!audio || !pet) return;
+      if (!musicOn || document.hidden || mgState.countdown > 0) return audio.stop();
+      if (mgState.active) {
+        audio.play(mgState.type);
+        audio.setBrightness(mgState.type === "bubble" ? 0.45 + (mgState.progress / 100) * 0.55 : 1);
+      } else {
+        audio.play(pet.isSleeping ? "night" : "day", pet.shop?.theme);
+        audio.setBrightness(pet.daycare?.active ? 0.15 : pet.isSleeping ? 0.65 : 0.9);
+      }
+    }
+    setInterval(() => { if (audio && audioCtx.state === "running") audio.scheduleUntil(audioCtx.currentTime + 0.35); }, 60);
+    document.addEventListener("visibilitychange", updateMusic);
+    let musicLockedAtPress = false;
+    ["pointerdown", "keydown"].forEach((type) => window.addEventListener(type, () => {
+      musicLockedAtPress = !audioCtx || audioCtx.state !== "running";
+      if (musicLockedAtPress) ensureAudio();
+    }, true));
+
+    function effect(name, opts) {
+      if (soundOn && audioCtx?.state === "running") audio.effect(name, opts);
+    }
+
+    function beep(freq, dur = 0.08, type = "sine", gainVal = 0.06) {
+      if (soundOn && audioCtx?.state === "running") audio.beep(freq, dur, type, gainVal);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    let pingTimer = null;
+    function showPingBubble(name, color, text) {
+      const el = $("pingBubble");
+      el.textContent = `${name}: "${text}"`;
+      el.style.borderColor = color || "#0ea5e9";
+      el.classList.add("show");
+      clearTimeout(pingTimer);
+      pingTimer = setTimeout(() => el.classList.remove("show"), 4500);
+    }
+
+    function spawnFx(symbol, x = petX, y = 250, size = 24, color = "#ec4899") {
+      const ns = "http://www.w3.org/2000/svg";
+      const txt = document.createElementNS(ns, "text");
+      txt.setAttribute("x", (x + (Math.random() - 0.5) * 40).toFixed(1));
+      txt.setAttribute("y", y.toFixed(1));
+      txt.setAttribute("font-size", size);
+      txt.setAttribute("fill", color);
+      txt.setAttribute("text-anchor", "middle");
+      txt.setAttribute("class", "fx-item");
+      txt.textContent = symbol;
+      $("fxLayer").appendChild(txt);
+      setTimeout(() => txt.remove(), 1150);
+    }
+
+    function renderPoops(count) {
+      const layer = $("poopLayer");
+      layer.innerHTML = "";
+      const coords = [[240, 366], [458, 376], [520, 392]];
+      const ns = "http://www.w3.org/2000/svg";
+      for (let i = 0; i < Math.min(3, count); i++) {
+        const t = document.createElementNS(ns, "text");
+        t.setAttribute("x", coords[i][0]);
+        t.setAttribute("y", coords[i][1]);
+        t.setAttribute("font-size", "28");
+        t.setAttribute("text-anchor", "middle");
+        t.textContent = "💩";
+        layer.appendChild(t);
+      }
+    }
+
+    function formatAge(sec) {
+      if (sec < 60) return `${sec}d`;
+      const m = Math.floor(sec / 60);
+      if (m < 60) return `${m}m`;
+      return `${Math.floor(m / 60)}j ${m % 60}m`;
+    }
+
+    let resultShownAt = 0;
+    function renderMinigameUI() {
+      const hud = $("mgHud");
+      const resModal = $("mgResult");
+      const bubbleGroup = $("mgBubbleGroup");
+      $("roomCard").classList.toggle("playing", mgState.active);
+      $("touchCatchBar").classList.toggle("show", mgState.active && mgState.type === "catch");
+      $("touchBubbleBar").classList.toggle("show", mgState.active && mgState.type === "bubble");
+      $("mgCountdown").classList.toggle("show", mgState.active && mgState.countdown > 0);
+
+      if (mgState.active) {
+        lastMgType = mgState.type;
+        hud.classList.add("show");
+        resModal.classList.remove("show");
+        $("ballObj").style.display = "none";
+
+        $("mgCountNum").textContent = mgState.countdown;
+        $("mgCountText").textContent = mgState.type === "catch"
+          ? "Tangkap 🍎 🍓 🌶️ 🍦 ⭐, hindari 💩\nTekan ◀ ▶ / miringkan HP, atau tombol ← → + Spasi"
+          : "Ketuk cepat tombol gelembung, goyang HP, atau tekan Spasi!";
+        if (mgState.type === "catch") {
+          $("mgScorePill").textContent = `⭐ ${mgState.score}${mgState.streak >= 3 ? `  🔥${mgState.streak}` : ""}`;
+          $("mgBoostPill").style.display = "none";
+          bubbleGroup.style.display = "none";
+        } else {
+          $("mgScorePill").textContent = `🫧 ${mgState.progress}%`;
+          $("mgBoostPill").style.display = mgState.coopBoost ? "" : "none";
+          bubbleGroup.style.display = "";
+          $("mgItemsLayer").innerHTML = "";
+        }
+        $("mgTimePill").textContent = `⏱️ ${Math.ceil(mgState.timeLeft)}`;
+      } else {
+        hud.classList.remove("show");
+        bubbleGroup.style.display = "none";
+        $("mgItemsLayer").innerHTML = "";
+        $("ballObj").style.display = "";
+
+        if (mgState.result) {
+          const r = mgState.result;
+          lastMgType = r.type || lastMgType;
+          $("resTitle").textContent = r.title;
+          $("resSub").textContent = `${r.subtitle} • Skor: ${r.score}`;
+          const wrap = $("resRewards");
+          wrap.innerHTML = "";
+          const addChip = (text, cls = "") => {
+            const s = document.createElement("span");
+            s.className = `reward-chip ${cls}`.trim();
+            s.textContent = text;
+            wrap.appendChild(s);
+          };
+          addChip(`🪙 +${r.coins}`);
+          if (r.bond > 0) addChip(`💕 +${r.bond}`, "bond");
+          if (r.isNewRecord) addChip("🏆 Rekor Baru!", "rec");
+          if (!resModal.classList.contains("show")) resultShownAt = performance.now();
+          resModal.classList.add("show");
+        } else {
+          resModal.classList.remove("show");
+        }
+      }
+    }
+
+    let shownTheme = null;
+    function renderTheme(id) {
+      if (id === shownTheme) return;
+      shownTheme = id;
+      const t = ROOM_THEMES[id] || ROOM_THEMES.sunny;
+      [["wallDay", t.wall], ["floorDay", t.floor], ["skyDay", t.sky]].forEach(([grad, colors]) => {
+        document.querySelectorAll(`#${grad} stop`).forEach((s, i) => s.setAttribute("stop-color", colors[i]));
+      });
+      $("wallStripes").setAttribute("fill", t.stripe);
+      $("baseboard").setAttribute("fill", t.base);
+      $("floorPlanks").setAttribute("stroke", t.plank);
+      $("rug").setAttribute("fill", t.rug[0]);
+      $("rug").setAttribute("stroke", t.rug[1]);
+      $("themeDecor").innerHTML = t.decor;
+    }
+
+    // Tidak menimpa pilihan yang sedang diubah pengguna
+    function syncField(id, value) {
+      if (document.activeElement !== $(id)) $(id).value = value;
+    }
+
+    function renderNeed(state) {
+      const need = chippyNeed(state);
+      $("needBubble").style.display = need && !mgState.active ? "" : "none";
+      if (need) $("needIcon").textContent = need.icon;
+    }
+
+    function renderDaycare(state) {
+      const dc = state.daycare || { active: false };
+      const since = dc.active
+        ? new Date(dc.since).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
+        : "";
+      $("daycareBanner").classList.toggle("show", dc.active);
+      $("daycareText").textContent = `🏠 ${state.name} dititipkan sejak ${since}`;
+      $("daycareLabel").textContent = dc.active ? "Jemput" : "Titipkan";
+      $("btnDaycare").firstElementChild.textContent = dc.active ? "👋" : "🏠";
+      syncField("offlinePolicy", state.offlinePolicy);
+      syncField("speedField", state.speedMode);
+      $("petRoot").style.display = dc.active ? "none" : "";
+      $("housePeek").style.display = dc.active && state.stage !== "egg" ? "" : "none";
+    }
+
+    function renderUI(state) {
+      pet = state;
+      renderDaycare(state);
+      $("fsCoins").textContent = `🪙 ${state.coins}`;
+      careBar.update(state);
+      renderNeed(state);
+      paintChippy(state);
+      // Bayangan, lingkaran Dash, dan balon kebutuhan mengikuti badan dewasa yang lebih besar
+      const grown = state.stage === "adult";
+      $("petShadow").setAttribute("rx", grown ? 58 : 46);
+      $("dashAura").setAttribute("r", grown ? 78 : 62);
+      $("dashAura").setAttribute("cy", grown ? -36 : -24);
+      $("needBubble").setAttribute("transform", grown ? "translate(88, -146)" : "translate(66, -112)");
+      renderTheme(state.shop.theme);
+      updateMusic();
+      $("petName").textContent = state.name;
+      $("coinChip").textContent = `🪙 ${state.coins}`;
+      $("sandboxChip").hidden = !state.sandboxMode;
+      $("sandboxField").checked = Boolean(state.sandboxMode);
+      $("recCatch").textContent = `Rekor: ${state.highScores.catch}`;
+      $("recBubble").textContent = `Rekor: ${state.highScores.bubble}`;
+
+      const stageNames = {
+        egg: "Telur",
+        baby: "Bayi",
+        teen: "Remaja",
+        adult: state.evolutionPath === "angel" ? "Bersayap" : "Dewasa",
+      };
+      $("petStage").textContent = stageNames[state.stage] || state.stage;
+      $("petFacts").textContent = `Umur ${formatAge(state.ageSeconds)}, disiplin ${state.stats.discipline}%, rata-rata perawatan ${state.careScore}%`;
+
+      let pct = 100;
+      let evoLabel = "Sudah tumbuh besar!";
+      if (state.stage === "egg") {
+        pct = state.eggProgress;
+        evoLabel = "Sebentar lagi menetas";
+      } else if (state.stage === "baby") {
+        pct = Math.min(100, Math.round((state.simAge / 600) * 100));
+        evoLabel = "Tumbuh menjadi remaja";
+      } else if (state.stage === "teen") {
+        pct = Math.min(100, Math.round(((state.simAge - 600) / 1200) * 100));
+        evoLabel = "Tumbuh menjadi dewasa";
+      }
+      $("evoText").textContent = evoLabel;
+      $("evoFill").style.width = `${pct}%`;
+
+      if (state.solo?.missions) {
+        const m = state.solo.missions;
+        $("mFeedVal").textContent = m.feedTwo.done ? "✓" : `${Math.min(m.feedTwo.count, m.feedTwo.target)}/${m.feedTwo.target}`;
+        $("mFeedTwo").classList.toggle("done", m.feedTwo.done);
+
+        $("mGiggleVal").textContent = m.giggleOnce.done ? "✓" : `${Math.min(m.giggleOnce.count, m.giggleOnce.target)}/${m.giggleOnce.target}`;
+        $("mGiggle").classList.toggle("done", m.giggleOnce.done);
+
+        $("mPlayVal").textContent = m.playMinigame.done ? "✓" : `${Math.min(m.playMinigame.count, m.playMinigame.target)}/${m.playMinigame.target}`;
+        $("mPlayMg").classList.toggle("done", m.playMinigame.done);
+      }
+
+      const ul = $("logList");
+      ul.innerHTML = "";
+      (state.logs || []).slice(0, 7).forEach((item) => {
+        const li = document.createElement("li");
+        if (item.actorColor) li.style.borderLeftColor = item.actorColor;
+        if (item.actorName && item.actorName !== "Sistem") {
+          const tag = document.createElement("span");
+          tag.className = "log-tag";
+          tag.style.background = item.actorColor || "#64748b";
+          tag.textContent = item.actorName;
+          li.appendChild(tag);
+        }
+        li.appendChild(document.createTextNode(item.text || String(item)));
+        ul.appendChild(li);
+      });
+
+      $("nightShade").setAttribute("opacity", state.isSleeping ? "0.42" : "0");
+      const nightWindow = state.isSleeping || ROOM_THEMES[state.shop.theme]?.night;
+      $("daySky").setAttribute("opacity", nightWindow ? "0" : "1");
+      $("nightSky").setAttribute("opacity", nightWindow ? "1" : "0");
+      $("winSkyRect").setAttribute("fill", nightWindow ? "url(#skyNight)" : "url(#skyDay)");
+
+      renderPoops(state.poopCount);
+    }
+
+    // ---------- Render Falling Items (Smooth 60fps Extrapolation) ----------
+    const ITEM_GLYPHS = { apple: "🍎", berry: "🍓", star: "⭐", chili: "🌶️", icecream: "🍦", poop: "💩" };
+
+    function renderCatchItems(now) {
+      const layer = $("mgItemsLayer");
+      layer.innerHTML = "";
+      if (!mgState.active || mgState.type !== "catch") return;
+
+      const elapsed = Math.min(0.08, (now - mgUpdatedAt) / 1000);
+      const ns = "http://www.w3.org/2000/svg";
+      for (const it of mgState.items || []) {
+        const y = it.y + (it.vy || 180) * elapsed;
+        const t = document.createElementNS(ns, "text");
+        t.setAttribute("x", it.x);
+        t.setAttribute("y", y.toFixed(1));
+        t.setAttribute("font-size", it.kind === "star" ? "34" : "30");
+        t.setAttribute("text-anchor", "middle");
+        t.textContent = ITEM_GLYPHS[it.kind] || "🍎";
+        layer.appendChild(t);
+      }
+    }
+
+    // ---------- Main Animation Loop ----------
+    let lastTs = performance.now();
+    let zzzTimer = 0;
+
+    function animate(now) {
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      bouncePhase += dt * (pet?.isSleeping ? 1.8 : mgState.active ? 6.5 : 4.2);
+
+      // Posisi Chippy
+      if (mgState.active && mgState.type === "catch") {
+        petX += (mgState.petX - petX) * Math.min(1, dt * 20);
+      } else if (mgState.active && mgState.type === "bubble") {
+        petX += (380 - petX) * Math.min(1, dt * 8);
+      } else if (pet && pet.stage !== "egg" && !pet.isSleeping) {
+        if (Math.abs(motionTiltX) > 0.08) targetX += motionTiltX * 220 * dt;
+        targetX = Math.max(195, Math.min(555, targetX));
+        petX += (targetX - petX) * Math.min(1, dt * 6);
+      }
+
+      // Render Mini-Game Entities
+      if (mgState.active && mgState.type === "catch") {
+        renderCatchItems(now);
+      } else if (mgState.active && mgState.type === "bubble") {
+        bubblePulse = Math.max(0, bubblePulse - dt * 5);
+        const radius = 34 + (mgState.progress / 100) * 98 + bubblePulse * 9;
+        $("giantBubble").setAttribute("r", radius.toFixed(1));
+        $("giantBubble").setAttribute("stroke", mgState.coopBoost ? "#ec4899" : "#38bdf8");
+        $("bubbleShine").setAttribute("cx", (-radius * 0.35).toFixed(1));
+        $("bubbleShine").setAttribute("cy", (-radius * 0.38).toFixed(1));
+        $("bubbleShine").setAttribute("rx", Math.max(8, radius * 0.22).toFixed(1));
+        $("bubbleShine").setAttribute("ry", Math.max(5, radius * 0.13).toFixed(1));
+        $("bubblePctText").textContent = `${mgState.progress}%`;
+      }
+
+      // Regular Ball Physics (hidden during mini-games)
+      if (!mgState.active && ball.active && !pet?.daycare?.active) {
+        ball.vy += 680 * dt;
+        ball.x += ball.vx * dt;
+        ball.y += ball.vy * dt;
+        if (ball.y > 350) {
+          ball.y = 350;
+          ball.vy = -ball.vy * 0.68;
+          ball.vx *= 0.88;
+          if (Math.abs(ball.vy) < 40) {
+            ball.vy = 0;
+            if (Math.abs(ball.vx) < 12) ball.active = false;
+          }
+        }
+        if (ball.x < 105) { ball.x = 105; ball.vx = Math.abs(ball.vx) * 0.8; }
+        if (ball.x > 645) { ball.x = 645; ball.vx = -Math.abs(ball.vx) * 0.8; }
+
+        if (pet && pet.stage !== "egg" && !pet.isSleeping) {
+          if (Math.abs(ball.x - petX) < 56 && ball.y > 270 && now - lastCatchMs > 1200) {
+            lastCatchMs = now;
+            ball.vy = -340;
+            ball.vx = (ball.x >= petX ? 1 : -1) * (140 + Math.random() * 110);
+            socket.emit("ballCatch");
+          }
+        }
+        $("ballObj").setAttribute("transform", `translate(${ball.x.toFixed(1)}, ${ball.y.toFixed(1)})`);
+      }
+
+      // Pet transforms & overlays
+      const canPetAnim = !mgState.active && pet && pet.stage !== "egg" && !pet.isSleeping && !pet.daycare?.active;
+      const isPetting = canPetAnim && now < pettingUntil;
+      const isGiggling = canPetAnim && now < giggleUntil;
+      const activeReaction =
+        pet && pet.stage !== "egg" && !pet.isSleeping && !pet.daycare?.active && now < reactionUntil && !(mgState.active && mgState.stunned)
+          ? reactionKind
+          : null;
+      squishAmt = Math.max(0, squishAmt - dt * 3.6);
+
+      const bobY = pet?.isSleeping
+        ? Math.sin(bouncePhase) * 2.5
+        : activeReaction === "spicy"
+        ? Math.abs(Math.sin(now / 45)) * -24
+        : isGiggling
+        ? Math.abs(Math.sin(now / 75)) * -18
+        : Math.abs(Math.sin(bouncePhase)) * -7;
+      wobbleAmt = Math.max(0, wobbleAmt - dt * 2.8);
+      const rockAngle =
+        mgState.active && mgState.stunned
+          ? Math.sin(now / 35) * 16
+          : activeReaction === "splash"
+          ? Math.sin(now / 26) * 18
+          : activeReaction === "spicy"
+          ? Math.sin(now / 40) * 14
+          : activeReaction === "sour"
+          ? Math.sin(now / 28) * 12
+          : activeReaction === "cold"
+          ? Math.sin(now / 24) * 6
+          : isGiggling
+          ? Math.sin(now / 55) * 14
+          : isPetting
+          ? Math.sin(now / 110) * 7
+          : now < moodUntil && moodOverride === "rock"
+          ? Math.sin(now / 120) * 9
+          : wobbleAmt > 0
+          ? Math.sin(now / 45) * wobbleAmt * 14
+          : Math.max(-10, Math.min(10, motionTiltX * 9));
+
+      const shiverX = activeReaction === "cold" ? Math.sin(now / 20) * 7 : 0;
+      const sx =
+        activeReaction === "sour"
+          ? 0.86 + Math.sin(now / 30) * 0.08
+          : activeReaction === "spicy"
+          ? 0.94 + Math.sin(now / 45) * 0.06
+          : activeReaction === "splash"
+          ? 1 + Math.sin(now / 26) * 0.08
+          : isGiggling
+          ? 1 + Math.sin(now / 75) * 0.08
+          : isPetting
+          ? 1 + squishAmt * 0.09
+          : 1;
+      const sy =
+        activeReaction === "sour"
+          ? 1.12 - Math.sin(now / 30) * 0.06
+          : activeReaction === "spicy"
+          ? 1.07 - Math.sin(now / 45) * 0.06
+          : isGiggling
+          ? 1 - Math.sin(now / 75) * 0.08
+          : isPetting
+          ? 1 - squishAmt * 0.09
+          : 1;
+
+      $("petRoot").setAttribute("transform", `translate(${(petX + shiverX).toFixed(1)}, 342)`);
+      $("petBodyAnim").setAttribute(
+        "transform",
+        `translate(0, ${bobY.toFixed(1)}) rotate(${rockAngle.toFixed(1)}) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`
+      );
+      $("dashAura").setAttribute("opacity", mgState.active && mgState.dashing ? "0.9" : "0");
+      $("dizzyMark").setAttribute("opacity", mgState.active && mgState.stunned ? "1" : "0");
+
+      const petHand = $("petHand");
+      if (petHand) {
+        petHand.setAttribute("opacity", isPetting ? "1" : "0");
+        if (isPetting) {
+          petHandPhase += dt * 11;
+          const hx = Math.sin(petHandPhase) * 20;
+          const hy = Math.abs(Math.cos(petHandPhase)) * 6;
+          const hrot = Math.sin(petHandPhase) * 12;
+          $("petHandMove").setAttribute("transform", `translate(${hx.toFixed(1)}, ${hy.toFixed(1)}) rotate(${hrot.toFixed(1)} 0 -86)`);
+        }
+      }
+
+      if (pet && pet.stage !== "egg") {
+        const happy =
+          isPetting ||
+          isGiggling ||
+          (mgState.active && !mgState.stunned) ||
+          (now < moodUntil && (moodOverride === "happy" || moodOverride === "eat")) ||
+          pet.stats.happiness > 86;
+        paintFace({
+          sleeping: pet.isSleeping,
+          happy,
+          giggle: isGiggling,
+          petting: isPetting,
+          reaction: activeReaction,
+          sad: !isPetting && !isGiggling && !activeReaction && (pet.isSick || pet.stats.hunger < 25 || (mgState.active && mgState.stunned)),
+        });
+      }
+
+      if (pet?.isSleeping && !mgState.active && !pet.daycare?.active) {
+        zzzTimer += dt;
+        if (zzzTimer > 1.8) {
+          zzzTimer = 0;
+          spawnFx("Zzz", petX + (pet.stage === "adult" ? 48 : 26), pet.stage === "adult" ? 225 : 250, 18, "#e0f2fe");
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    // ---------- Local Engine Listeners ----------
+    socket.on("petState", renderUI);
+    socket.on("petMotion", ({ tx }) => { motionTiltX = Number(tx) || 0; });
+
+    socket.on("mgState", (next) => {
+      const before = mgState.countdown || 0;
+      mgState = next || { active: false, type: null, items: [], result: null };
+      mgUpdatedAt = performance.now();
+      if (mgState.active && mgState.countdown !== before) beep(mgState.countdown ? 523 : 1046, 0.16, "triangle", 0.09);
+      if (pet) renderNeed(pet);
+      renderMinigameUI();
+      updateMusic();
+    });
+
+    socket.on("mgFx", (fx) => {
+      if (fx.kind === "star") {
+        spawnFx(`⭐ +${fx.delta}`, fx.x, fx.y, 22, "#eab308");
+        beep(880, 0.09, "triangle", 0.07);
+        setTimeout(() => beep(1174, 0.1, "triangle", 0.07), 70);
+      } else if (fx.kind === "chili" || fx.kind === "icecream") {
+        const icon = fx.kind === "chili" ? "🌶️" : "🍦";
+        spawnFx(`${icon} +${fx.delta}`, fx.x, fx.y, 22, fx.kind === "chili" ? "#ef4444" : "#0284c7");
+        if (fx.reaction) triggerReaction(fx.reaction, 950);
+      } else if (fx.kind === "apple" || fx.kind === "berry") {
+        spawnFx(`+${fx.delta}`, fx.x, fx.y, 20, "#16a34a");
+        beep(640, 0.07, "sine", 0.055);
+      } else if (fx.kind === "poop") {
+        spawnFx(`${fx.delta}`, fx.x, fx.y, 22, "#dc2626");
+        effect("splat");
+      } else if (fx.kind === "dash") {
+        spawnFx("⚡", fx.x, fx.y - 30, 26, fx.byColor || "#38bdf8");
+        effect("dash");
+      } else if (fx.kind === "pump") {
+        bubblePulse = 1.0;
+        spawnFx("🫧", 380, 195, 22, fx.byColor || "#38bdf8");
+        effect("pump", { level: fx.progress || 0 });
+      } else if (fx.kind === "bubblePop") {
+        for (let i = 0; i < 10; i++) {
+          spawnFx(i % 2 === 0 ? "🪙" : "🫧", 380 + (Math.random() - 0.5) * 180, 200, 28, "#eab308");
+        }
+        effect("pop");
+      }
+    });
+
+    socket.on("petEvent", (ev) => {
+      const now = performance.now();
+      if (ev.type === "mgStart") {
+        beep(523, 0.09, "triangle", 0.08);
+        setTimeout(() => beep(784, 0.14, "triangle", 0.08), 110);
+      } else if (ev.type === "mgEnd") {
+        [523, 659, 784].forEach((f, i) => setTimeout(() => beep(f, 0.15, "triangle", 0.08), i * 90));
+      } else if (ev.type === "eggWobble") {
+        wobbleAmt = Math.min(1.5, wobbleAmt + (ev.intensity || 0.8));
+        beep(360, 0.06, "triangle", 0.05);
+      } else if (ev.type === "hatch") {
+        wobbleAmt = 1.6;
+        [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.16, "triangle", 0.09), i * 100));
+        for (let i = 0; i < 6; i++) spawnFx("✨", petX, 270, 24, "#facc15");
+        showToast(ev.text || "Telur menetas!");
+      } else if (ev.type === "evolve") {
+        [440, 554, 659, 880].forEach((f, i) => setTimeout(() => beep(f, 0.2, "triangle", 0.09), i * 120));
+        for (let i = 0; i < 8; i++) spawnFx("🌟", petX, 240, 26, "#f59e0b");
+        showToast(ev.text || "Evolusi!");
+      } else if (ev.type === "petted") {
+        pettingUntil = now + 950;
+        squishAmt = 1;
+        if (ev.byColor && $("petHandCuff")) $("petHandCuff").setAttribute("fill", ev.byColor);
+        if (ev.giggle) {
+          giggleUntil = now + 1450;
+          moodOverride = "happy";
+          moodUntil = now + 1500;
+          ["💖", "✨", "🎵", "😆", "💛"].forEach((sym, i) => {
+            setTimeout(() => spawnFx(sym, petX, 232 - i * 6, 26, ev.byColor || "#ec4899"), i * 65);
+          });
+          effect("giggle");
+        } else {
+          moodOverride = "happy";
+          moodUntil = now + 1000;
+          spawnFx(ev.streak >= 3 ? "💖" : "❤️", petX, 245, 24, ev.byColor || "#f43f5e");
+          if (ev.streak >= 2) spawnFx("✨", petX, 235, 18, "#facc15");
+          effect("purr");
+        }
+      } else if (ev.type === "feed") {
+        moodOverride = "eat";
+        moodUntil = now + 1200;
+        $("foodPile").setAttribute("opacity", "1");
+        setTimeout(() => $("foodPile").setAttribute("opacity", "0"), 1500);
+        spawnFx(ev.icon || "🍎", petX, 255, 24, "#ef4444");
+        if (ev.reaction) triggerReaction(ev.reaction, 1800);
+        else effect("munch");
+      } else if (ev.type === "clean") {
+        for (let i = 0; i < (ev.mega ? 7 : 4); i++) spawnFx("🫧", petX, 270, 24, ev.byColor || "#0ea5e9");
+        triggerReaction("splash", 1050);
+        if (ev.mega) showToast("Bersih berkilau!");
+      } else if (ev.type === "ballThrow") {
+        ball.active = true;
+        ball.vy = -380 * Math.min(1.4, ev.power || 1);
+        ball.vx = (Math.random() < 0.5 ? -1 : 1) * (170 + Math.random() * 140);
+        if (ball.y > 345) ball.y = 335;
+        if (ev.byColor) {
+          $("ballRing").setAttribute("stroke", ev.byColor);
+          $("ballRing").setAttribute("opacity", "0.85");
+        }
+        effect("boing");
+      } else if (ev.type === "ballCatch") {
+        moodOverride = "happy";
+        moodUntil = now + 900;
+        spawnFx("⭐", petX, 235, 24, "#facc15");
+        beep(880, 0.1, "triangle", 0.06);
+      } else if (ev.type === "coopCombo" || ev.type === "coopHug" || ev.type === "coopPass" || ev.type === "missionDone") {
+        moodOverride = "happy";
+        moodUntil = now + 1400;
+        const sym = ev.type === "coopPass" ? "🤝" : ev.type === "missionDone" ? "🎯" : "💕";
+        for (let i = 0; i < 6; i++) spawnFx(sym, petX, 230, 26, "#ec4899");
+        [523, 659, 880].forEach((f, i) => setTimeout(() => beep(f, 0.12, "triangle", 0.08), i * 80));
+        showToast(ev.text);
+      } else if (ev.type === "heal") {
+        spawnFx(ev.cured ? "💊" : "💚", petX, 250, 24, "#22c55e");
+        showToast(ev.text || "Sembuh kembali!");
+        beep(600, 0.12, "triangle", 0.06);
+      } else if (ev.type === "cradle") {
+        moodOverride = "rock";
+        moodUntil = now + 1300;
+        spawnFx("💤", petX + 18, 250, 20, "#bae6fd");
+        if (ev.text) showToast(ev.text);
+        beep(300, 0.14, "sine", 0.035);
+      } else if (ev.type === "poop" || ev.type === "sick" || ev.type === "call") {
+        beep(260, 0.15, "sawtooth", 0.04);
+        if (ev.text) showToast(ev.text);
+      } else if (ev.type === "shop") {
+        [784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.1, "triangle", 0.06), i * 80));
+        showToast(ev.text);
+      } else if (ev.type === "daycare") {
+        const notes = ev.active ? [659, 523] : [523, 784];
+        notes.forEach((f, i) => setTimeout(() => beep(f, 0.12, "triangle", 0.07), i * 110));
+        showToast(ev.text);
+      } else if (ev.type === "notice") {
+        showToast(ev.text);
+      }
+    });
+
+    // ---------- UI & Keyboard Controls ----------
+    // Tombol dilepas dari fokus agar Spasi saat bermain tidak menekannya lagi
+    $("btnStartCatch").addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      ensureAudio();
+      socket.emit("startMinigame", { type: "catch" });
+    });
+    $("btnStartBubble").addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      ensureAudio();
+      socket.emit("startMinigame", { type: "bubble" });
+    });
+    $("btnStopMg").addEventListener("click", () => socket.emit("stopMinigame"));
+    // Klik cepat dari permainan jangan sampai langsung menekan tombol hasil
+    const resultLocked = () => performance.now() - resultShownAt < 900;
+    $("btnReplayMg").addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      if (resultLocked()) return;
+      ensureAudio();
+      socket.emit("startMinigame", { type: lastMgType });
+    });
+    $("btnCloseRes").addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      if (!resultLocked()) socket.emit("dismissMgResult");
+    });
+
+    const shop = createShop(socket);
+    $("btnShop").addEventListener("click", () => {
+      ensureAudio();
+      shop.open();
+    });
+
+    // ---------- Layar Penuh ----------
+    async function toggleFullscreen() {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await $("roomCard").requestFullscreen();
+      } catch {
+        showToast("Browser menolak layar penuh. Coba tekan F11.");
+      }
+    }
+    // Isi penuh pada rasio layar umum; di layar sangat lebar atau tegak, tampilkan utuh tanpa terpotong
+    function fitRoom() {
+      const ratio = innerWidth / innerHeight;
+      const fill = document.fullscreenElement && ratio >= 1.55 && ratio <= 1.95;
+      $("roomSvg").setAttribute("preserveAspectRatio", fill ? "xMidYMid slice" : "xMidYMid meet");
+    }
+    document.addEventListener("fullscreenchange", fitRoom);
+    window.addEventListener("resize", fitRoom);
+    ["btnFullscreen", "fsExit"].forEach((id) => $(id).addEventListener("click", (e) => {
+      e.currentTarget.blur(); // agar Spasi saat mini-game tidak menekan tombol ini lagi
+      toggleFullscreen();
+    }));
+    window.addEventListener("keydown", (e) => {
+      if (e.code !== "KeyF" || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target.closest("dialog, select, input")) return;
+      toggleFullscreen();
+    });
+    [["fsCatch", "btnStartCatch"], ["fsBubble", "btnStartBubble"], ["fsShop", "btnShop"]].forEach(([id, target]) => {
+      $(id).addEventListener("click", (e) => {
+        e.currentTarget.blur();
+        $(target).click();
+      });
+    });
+
+    $("btnDaycare").addEventListener("click", () => {
+      ensureAudio();
+      socket.emit("setDaycare", { active: !pet?.daycare?.active });
+    });
+    $("btnPickup").addEventListener("click", () => {
+      ensureAudio();
+      socket.emit("setDaycare", { active: false });
+    });
+    $("offlinePolicy").addEventListener("change", (e) => {
+      socket.emit("setOfflinePolicy", { policy: e.target.value });
+      e.target.blur();
+    });
+    $("sandboxField").addEventListener("change", (e) => {
+      socket.emit("setSandboxMode", { enabled: e.target.checked });
+      showToast(e.target.checked ? "🌈 Mode Main Bebas aktif!" : "Mode Main Bebas dimatikan.");
+    });
+
+    $("musicVol").value = String(musicVol);
+    $("musicVolVal").textContent = `${musicVol}%`;
+    $("sfxVol").value = String(sfxVol);
+    $("sfxVolVal").textContent = `${sfxVol}%`;
+
+    $("musicVol").addEventListener("input", (e) => {
+      musicVol = Number(e.target.value);
+      $("musicVolVal").textContent = `${musicVol}%`;
+      try { localStorage.setItem("neo_music_vol", String(musicVol)); } catch {}
+      ensureAudio();
+      applyVolumes();
+    });
+    let sfxPreviewAt = 0;
+    $("sfxVol").addEventListener("input", (e) => {
+      sfxVol = Number(e.target.value);
+      $("sfxVolVal").textContent = `${sfxVol}%`;
+      try { localStorage.setItem("neo_sfx_vol", String(sfxVol)); } catch {}
+      ensureAudio();
+      applyVolumes();
+      const now = performance.now();
+      if (sfxVol > 0 && now - sfxPreviewAt > 220) {
+        sfxPreviewAt = now;
+        beep(660, 0.07, "triangle", 0.06);
+      }
+    });
+
+    $("btnResetMission").addEventListener("click", () => {
+      socket.emit("resetMissions");
+      $("settingsDialog").close();
+      showToast("Misi diulang dari awal!");
+    });
+
+    // Export / Import progres JSON (untuk backup atau pindah antara HP dan laptop)
+    $("btnExportSave").addEventListener("click", () => {
+      const blob = new Blob([socket.exportSave()], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `chippy-save-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast("File cadangan progres tersimpan!");
+    });
+    $("btnImportSave").addEventListener("click", () => $("importFile").click());
+    $("importFile").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file) return;
+      try {
+        socket.importSave(await file.text());
+        $("settingsDialog").close();
+        showToast("Progres berhasil dimuat!");
+      } catch {
+        showToast("File progres tidak valid.");
+      }
+    });
+
+    $("btnSettings").addEventListener("click", () => {
+      $("nameField").value = pet?.name || "";
+      $("settingsDialog").showModal();
+    });
+    $("btnCloseSettings").addEventListener("click", () => $("settingsDialog").close());
+    $("renameForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = $("nameField").value.trim();
+      if (!name) return;
+      socket.emit("renamePet", { name });
+      $("settingsDialog").close();
+      showToast(`Namanya sekarang ${name}!`);
+    });
+    $("speedField").addEventListener("change", (e) => {
+      socket.emit("setSpeed", { speedMode: e.target.value });
+      e.target.blur();
+    });
+    $("btnSound").addEventListener("click", () => {
+      soundOn = !soundOn;
+      savePref("neo_sfx", soundOn);
+      applyVolumes();
+      renderSoundButtons();
+    });
+    $("btnMusic").addEventListener("click", () => {
+      // Klik pertama yang membuka kunci suara tidak ikut mematikan musik
+      if (musicOn && musicLockedAtPress) return;
+      musicOn = !musicOn;
+      savePref("neo_music", musicOn);
+      ensureAudio();
+      applyVolumes();
+      renderSoundButtons();
+    });
+    renderSoundButtons();
+    // Mulai ulang harus ditahan 1,5 detik supaya tidak terpencet anak-anak
+    let holdTimer = null;
+    const stopHold = () => {
+      clearTimeout(holdTimer);
+      $("btnReset").classList.remove("holding");
+    };
+    const resetPet = () => {
+      stopHold();
+      socket.emit("resetPet");
+      $("settingsDialog").close();
+      showToast("Telur baru sudah datang!");
+    };
+    $("btnReset").addEventListener("pointerdown", () => {
+      $("btnReset").classList.add("holding");
+      holdTimer = setTimeout(resetPet, 1500);
+    });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((type) => $("btnReset").addEventListener(type, stopHold));
+    $("btnReset").addEventListener("click", (e) => {
+      // Pengguna keyboard tidak bisa menahan, jadi diminta konfirmasi
+      if (e.detail === 0 && confirm("Mulai dari telur baru?")) resetPet();
+    });
+
+    // Mini-game bisa dimainkan langsung dari keyboard laptop
+    let keyL = false;
+    let keyR = false;
+    let lastDirSent = 0;
+    function syncHostDir() {
+      const dir = (keyR ? 1 : 0) - (keyL ? 1 : 0);
+      if (dir !== lastDirSent) {
+        lastDirSent = dir;
+        socket.emit("mgMove", { dir });
+      }
+    }
+    window.addEventListener("keydown", (e) => {
+      if (!mgState.active) return;
+      if (e.code === "ArrowLeft" || e.code === "KeyA") { keyL = true; syncHostDir(); }
+      else if (e.code === "ArrowRight" || e.code === "KeyD") { keyR = true; syncHostDir(); }
+      else if (e.code === "Space") {
+        e.preventDefault();
+        if (e.repeat) return;
+        ensureAudio();
+        if (mgState.type === "catch") socket.emit("mgDash");
+        else if (mgState.type === "bubble") socket.emit("mgPump", { intensity: 1.0 });
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      if (e.code === "ArrowLeft" || e.code === "KeyA") { keyL = false; syncHostDir(); }
+      else if (e.code === "ArrowRight" || e.code === "KeyD") { keyR = false; syncHostDir(); }
+    });
+
+    // Benda-benda interaktif di kamar (bebek karet, lampu, jendela, tanaman, rak)
+    function bounceToy(el) {
+      el.classList.remove("toy-bounce");
+      void el.getBoundingClientRect();
+      el.classList.add("toy-bounce");
+    }
+
+    let lampOn = false;
+    $("roomLamp").addEventListener("pointerdown", (e) => {
+      if (mgState.active) return;
+      e.stopPropagation();
+      ensureAudio();
+      lampOn = !lampOn;
+      $("lampGlow").setAttribute("opacity", lampOn ? "0.42" : "0");
+      $("lampBulb").setAttribute("fill", lampOn ? "#fde047" : "#e2e8f0");
+      effect("click");
+      spawnFx(lampOn ? "💡" : "🌙", 445, 110, 22, "#facc15");
+    });
+
+    $("toyDuck").addEventListener("pointerdown", (e) => {
+      if (mgState.active) return;
+      e.stopPropagation();
+      ensureAudio();
+      bounceToy($("toyDuckBody"));
+      effect("quack");
+      spawnFx("🦆", 188, 318, 22, "#eab308");
+      spawnFx("🎵", 210, 305, 18, "#f97316");
+      moodOverride = "happy";
+      moodUntil = performance.now() + 1000;
+    });
+
+    let flowerTimer = null;
+    $("roomPlant").addEventListener("pointerdown", (e) => {
+      if (mgState.active) return;
+      e.stopPropagation();
+      ensureAudio();
+      bounceToy($("roomPlant"));
+      $("plantFlowers").setAttribute("opacity", "1");
+      effect("boing");
+      spawnFx("🌸", 76, 212, 20, "#ec4899");
+      clearTimeout(flowerTimer);
+      flowerTimer = setTimeout(() => $("plantFlowers").setAttribute("opacity", "0"), 2400);
+    });
+
+    $("roomShelf").addEventListener("pointerdown", (e) => {
+      if (mgState.active) return;
+      e.stopPropagation();
+      ensureAudio();
+      effect("twinkle");
+      spawnFx("🎵", 548, 86, 22, "#6366f1");
+      setTimeout(() => spawnFx("🎶", 590, 78, 20, "#ec4899"), 120);
+    });
+
+    $("roomWindow").addEventListener("pointerdown", (e) => {
+      if (mgState.active) return;
+      e.stopPropagation();
+      ensureAudio();
+      const theme = pet?.shop?.theme || "sunny";
+      const night = pet?.isSleeping || ROOM_THEMES[theme]?.night;
+      const visitor = $("winVisitor");
+      visitor.textContent = night ? "🌠" : theme === "ocean" ? "🐠" : theme === "sakura" ? "🦋" : "🐦";
+      visitor.classList.remove("win-glide");
+      void visitor.getBoundingClientRect();
+      visitor.classList.add("win-glide");
+      effect(night ? "twinkle" : theme === "ocean" ? "splash" : "chirp");
+    });
+
+    let hostDragging = false;
+    let lastStroke = 0;
+    $("roomSvg").addEventListener("pointerdown", () => {
+      if (mgState.active) {
+        if (mgState.type === "bubble") {
+          ensureAudio();
+          socket.emit("mgPump", { intensity: 1.0 });
+        }
+        return;
+      }
+      ensureAudio();
+      hostDragging = true;
+      socket.emit("petStroke");
+    });
+    window.addEventListener("pointerup", () => { hostDragging = false; });
+    $("roomSvg").addEventListener("pointermove", () => {
+      if (!hostDragging || mgState.active) return;
+      const now = performance.now();
+      if (now - lastStroke > 220) {
+        lastStroke = now;
+        socket.emit("petStroke");
+      }
+    });
+
+    // Kontrol sentuh mini-game (HP & tablet)
+    const heldTouch = [];
+    function syncTouchDir() {
+      const dir = heldTouch.length ? heldTouch[heldTouch.length - 1] : 0;
+      $("tLeft").classList.toggle("held", dir === -1);
+      $("tRight").classList.toggle("held", dir === 1);
+      socket.emit("mgMove", { dir });
+    }
+    function bindTouchSteer(btn, dir) {
+      const drop = () => { const i = heldTouch.indexOf(dir); if (i >= 0) heldTouch.splice(i, 1); };
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        btn.setPointerCapture?.(e.pointerId);
+        ensureAudio();
+        drop();
+        heldTouch.push(dir);
+        syncTouchDir();
+      });
+      ["pointerup", "pointercancel"].forEach((t) => btn.addEventListener(t, () => { drop(); syncTouchDir(); }));
+      btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    }
+    bindTouchSteer($("tLeft"), -1);
+    bindTouchSteer($("tRight"), 1);
+    $("tDash").addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      ensureAudio();
+      if (navigator.vibrate) navigator.vibrate(20);
+      socket.emit("mgDash");
+    });
+    $("tPump").addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      ensureAudio();
+      if (navigator.vibrate) navigator.vibrate(14);
+      socket.emit("mgPump", { intensity: 1.0 });
+    });
+
+    // Sensor gerak HP (HTTPS bawaan GitHub Pages)
+    let sensorOn = false;
+    let lastShakeMs = 0;
+    let lastTiltEmitMs = 0;
+    const hasTouch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+    if (hasTouch && window.DeviceMotionEvent) $("btnMotion").hidden = false;
+
+    async function enableMotion() {
+      try {
+        if (typeof DeviceMotionEvent?.requestPermission === "function") {
+          if (await DeviceMotionEvent.requestPermission() !== "granted") return showToast("Izin sensor gerak ditolak.");
+        }
+        if (typeof DeviceOrientationEvent?.requestPermission === "function") {
+          if (await DeviceOrientationEvent.requestPermission() !== "granted") return showToast("Izin sensor arah ditolak.");
+        }
+        if (!sensorOn) {
+          window.addEventListener("deviceorientation", (ev) => {
+            if (ev.gamma === null) return;
+            const now = performance.now();
+            if (now - lastTiltEmitMs < 55) return;
+            lastTiltEmitMs = now;
+            socket.emit("motionTilt", { tx: Math.max(-1, Math.min(1, ev.gamma / 28)) });
+          });
+          window.addEventListener("devicemotion", (ev) => {
+            const a = ev.acceleration;
+            const ag = ev.accelerationIncludingGravity;
+            let linG = 0;
+            if (a && a.x !== null) linG = Math.hypot(a.x, a.y, a.z) / 9.81;
+            else if (ag && ag.x !== null) linG = Math.abs(Math.hypot(ag.x, ag.y, ag.z) / 9.81 - 1);
+            const now = performance.now();
+            const cd = mgState.active && mgState.type === "bubble" ? 115 : 280;
+            if (linG > 0.58 && now - lastShakeMs > cd) {
+              lastShakeMs = now;
+              socket.emit("motionShake", { intensity: Math.max(0.75, Math.min(1.6, linG)) });
+            }
+          });
+          sensorOn = true;
+          $("btnMotion").textContent = "✅ Sensor";
+          $("btnMotion").classList.add("sensor-on");
+          showToast("Sensor gerak HP aktif! Miringkan atau goyang HP.");
+        }
+      } catch (err) {
+        showToast("Sensor gerak tidak tersedia di perangkat ini.");
+      }
+    }
+    $("btnMotion").addEventListener("click", enableMotion);
+
+    // Tombol Pasang Aplikasi (PWA Install Prompt)
+    let deferredInstall = null;
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstall = e;
+      $("btnInstall").hidden = false;
+    });
+    $("btnInstall").addEventListener("click", async () => {
+      if (!deferredInstall) return;
+      deferredInstall.prompt();
+      await deferredInstall.userChoice;
+      deferredInstall = null;
+      $("btnInstall").hidden = true;
+    });
+    window.addEventListener("appinstalled", () => {
+      $("btnInstall").hidden = true;
+      showToast("Neo Tamagotchi terpasang di layar utama!");
+    });
+
+    // Daftarkan Service Worker untuk main offline
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    // Mulai mesin lokal
+    socket.emit("registerHost");
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

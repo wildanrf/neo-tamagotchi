@@ -225,6 +225,16 @@ class GameAudio {
     this.filter.frequency.setTargetAtTime(500 * 18 ** Math.max(0, Math.min(1, v)), this.ctx.currentTime, 0.2);
   }
 
+  setMusicVolume(v) {
+    const level = Math.max(0, Math.min(1, Number(v) || 0));
+    this.music.gain.setTargetAtTime(level * 1.4, this.ctx.currentTime, 0.04);
+  }
+
+  setSfxVolume(v) {
+    const level = Math.max(0, Math.min(1, Number(v) || 0));
+    this.sfx.gain.setTargetAtTime(level * 1.6, this.ctx.currentTime, 0.04);
+  }
+
   effect(name, { level = 0 } = {}) {
     const t = this.ctx.currentTime + 0.005;
     const dest = this.sfx;
@@ -249,6 +259,51 @@ class GameAudio {
     } else if (name === "splat") {
       this.tone({ freq: 230, to: 60, t, dur: 0.25, type: "sawtooth", gain: 0.1, dest });
       this.hiss({ t, dur: 0.14, gain: 0.14, type: "lowpass", freq: 700, dest });
+    } else if (name === "purr") {
+      this.tone({ freq: 390, to: 540, t, dur: 0.11, type: "triangle", gain: 0.11, dest });
+      this.tone({ freq: 520, to: 690, t: t + 0.08, dur: 0.12, type: "sine", gain: 0.09, dest });
+    } else if (name === "giggle") {
+      const notes = [[520, 690], [600, 820], [560, 780], [680, 990]];
+      notes.forEach(([f1, f2], i) => {
+        const at = t + i * 0.068;
+        this.tone({ freq: f1, to: f2, t: at, dur: 0.075, type: "triangle", gain: 0.13, attack: 0.006, dest });
+        this.tone({ freq: f2 * 1.5, t: at + 0.01, dur: 0.06, type: "sine", gain: 0.035, attack: 0.005, dest });
+      });
+    } else if (name === "spicy") {
+      this.hiss({ t, dur: 0.24, gain: 0.18, type: "bandpass", freq: 2200, dest });
+      [[440, 760], [520, 900], [620, 1080]].forEach(([f1, f2], i) => {
+        this.tone({ freq: f1, to: f2, t: t + 0.06 + i * 0.09, dur: 0.09, type: "triangle", gain: 0.14, attack: 0.005, dest });
+      });
+    } else if (name === "sour") {
+      [[540, 320], [340, 640], [620, 360], [390, 520]].forEach(([f1, f2], i) => {
+        this.tone({ freq: f1, to: f2, t: t + i * 0.075, dur: 0.08, type: "triangle", gain: 0.13, attack: 0.005, dest });
+      });
+    } else if (name === "cold") {
+      this.hiss({ t, dur: 0.2, gain: 0.08, type: "highpass", freq: 4500, dest });
+      [880, 988, 840, 1046, 932, 1108].forEach((f, i) => {
+        this.tone({ freq: f, t: t + i * 0.055, dur: 0.055, type: "sine", gain: 0.11, attack: 0.004, dest });
+      });
+    } else if (name === "splash") {
+      this.hiss({ t, dur: 0.22, gain: 0.14, type: "bandpass", freq: 1400, dest });
+      [[380, 640], [480, 780], [600, 980]].forEach(([f1, f2], i) => {
+        this.tone({ freq: f1, to: f2, t: t + 0.04 + i * 0.07, dur: 0.08, type: "sine", gain: 0.11, attack: 0.005, dest });
+      });
+    } else if (name === "quack") {
+      [[560, 390], [620, 420]].forEach(([f1, f2], i) => {
+        const at = t + i * 0.13;
+        this.tone({ freq: f1, to: f2, t: at, dur: 0.11, type: "sawtooth", gain: 0.07, attack: 0.006, dest });
+        this.tone({ freq: f1 * 1.5, to: f2 * 1.4, t: at, dur: 0.1, type: "triangle", gain: 0.09, attack: 0.006, dest });
+      });
+    } else if (name === "click") {
+      this.tone({ freq: 1350, to: 850, t, dur: 0.045, type: "triangle", gain: 0.12, attack: 0.002, dest });
+    } else if (name === "chirp") {
+      [[1050, 1680], [1220, 1920]].forEach(([f1, f2], i) => {
+        this.tone({ freq: f1, to: f2, t: t + i * 0.11, dur: 0.09, type: "sine", gain: 0.09, attack: 0.005, dest });
+      });
+    } else if (name === "twinkle") {
+      [659, 784, 1046, 1318].forEach((f, i) => {
+        this.tone({ freq: f, t: t + i * 0.075, dur: 0.34, type: "sine", gain: 0.11, attack: 0.004, dest });
+      });
     }
   }
 
