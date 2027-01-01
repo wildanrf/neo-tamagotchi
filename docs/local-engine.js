@@ -172,7 +172,7 @@
     const listeners = new Map();
     const lastActionAt = new Map();
     const strokeCombo = { count: 0, lastAt: 0 };
-    const moveDirs = new Map(); // slot -> -1 | 0 | 1
+    const moveDirs = new Map(); // slot -> { dir: -1|1, ts }
     const tilts = new Map(); // slot -> { tx, at }
     let stateDirty = false;
     let ticksSinceSave = 0;
@@ -401,12 +401,18 @@
 
     function getSteering() {
       const now = Date.now();
-      const vals = [];
-      for (const dir of moveDirs.values()) {
-        if (dir !== 0) vals.push(dir);
+      // Prioritaskan tombol sentuh/keyboard yang paling baru ditekan agar tidak saling tarik-menarik antar 3-4 HP
+      let latest = null;
+      for (const [slot, entry] of moveDirs.entries()) {
+        if (now - entry.ts > 4500) { moveDirs.delete(slot); continue; }
+        if (!latest || entry.ts > latest.ts) latest = entry;
       }
+      if (latest) return latest.dir;
+
+      // Jika tidak ada tombol ditekan, pakai kemiringan HP (dengan deadzone 0.14 agar pegangan santai tidak mengganggu)
+      const vals = [];
       for (const t of tilts.values()) {
-        if (now - t.at <= 1200 && Math.abs(t.tx) > 0.06) vals.push(t.tx);
+        if (now - t.at <= 1000 && Math.abs(t.tx) > 0.14) vals.push(t.tx);
       }
       if (vals.length === 0) return 0;
       return clamp(vals.reduce((a, b) => a + b, 0) / vals.length, -1, 1);
@@ -867,7 +873,7 @@
         const slot = actor?.slot ?? 1;
         const v = Math.max(-1, Math.min(1, Number(dir) || 0));
         if (v === 0) moveDirs.delete(slot);
-        else moveDirs.set(slot, v);
+        else moveDirs.set(slot, { dir: v, ts: Date.now() });
       },
       mgDash() { handleDash(); },
       mgPump({ intensity } = {}) { handlePump(Number(intensity) || 1); },

@@ -1467,10 +1467,13 @@
 
     // Kontrol sentuh mini-game (HP & tablet)
     const heldTouch = [];
+    let lastTouchDir = 0;
     function syncTouchDir() {
       const dir = heldTouch.length ? heldTouch[heldTouch.length - 1] : 0;
       $("tLeft").classList.toggle("held", dir === -1);
       $("tRight").classList.toggle("held", dir === 1);
+      if (dir === lastTouchDir) return;
+      lastTouchDir = dir;
       socket.emit("mgMove", { dir });
     }
     function bindTouchSteer(btn, dir) {
@@ -1505,6 +1508,7 @@
     let sensorOn = false;
     let lastShakeMs = 0;
     let lastTiltEmitMs = 0;
+    let lastSentTilt = 0;
     const hasTouch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
     if (hasTouch && window.DeviceMotionEvent) $("btnMotion").hidden = false;
 
@@ -1520,9 +1524,13 @@
           window.addEventListener("deviceorientation", (ev) => {
             if (ev.gamma === null) return;
             const now = performance.now();
-            if (now - lastTiltEmitMs < 55) return;
+            if (now - lastTiltEmitMs < 110) return;
+            const raw = Math.max(-1, Math.min(1, ev.gamma / 28));
+            const tx = Math.abs(raw) < 0.14 ? 0 : Number(raw.toFixed(2));
+            if (Math.abs(tx - lastSentTilt) < 0.08 && !(tx === 0 && lastSentTilt !== 0)) return;
             lastTiltEmitMs = now;
-            socket.emit("motionTilt", { tx: Math.max(-1, Math.min(1, ev.gamma / 28)) });
+            lastSentTilt = tx;
+            socket.emit("motionTilt", { tx });
           });
           window.addEventListener("devicemotion", (ev) => {
             const a = ev.acceleration;

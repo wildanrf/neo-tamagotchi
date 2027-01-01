@@ -63,11 +63,12 @@
       for (const fn of fns) fn(payload);
     }
 
-    function broadcast(msg) {
+    function broadcast(msg, { droppable = false } = {}) {
       for (const conn of guests.keys()) {
-        if (conn.open) {
-          try { conn.send(msg); } catch {}
-        }
+        if (!conn.open) continue;
+        // Lewati snapshot frame jika antrean jaringan tamu sedang padat agar input tidak telat
+        if (droppable && (conn.dataChannel?.bufferedAmount || 0) > 8192) continue;
+        try { conn.send(msg); } catch {}
       }
     }
 
@@ -115,11 +116,21 @@
     }
 
     // Teruskan semua event dari localEngine ke UI lokal (saat solo/host) dan ke semua tamu (saat host)
+    let lastMgBroadcast = 0;
     RELAY_EVENTS.forEach((evName) => {
       localEngine.on(evName, (payload) => {
         if (mode === "guest") return;
         fire(evName, payload);
-        if (mode === "host") broadcast({ t: "ev", name: evName, payload });
+        if (mode !== "host") return;
+        if (evName === "mgState" && payload?.active && !payload?.result) {
+          const now = Date.now();
+          // Batasi siaran frame mini-game ke ~12 Hz (ekstrapolasi 60fps di klien membuatnya tetap mulus)
+          if (now - lastMgBroadcast < 82) return;
+          lastMgBroadcast = now;
+          broadcast({ t: "ev", name: evName, payload }, { droppable: true });
+          return;
+        }
+        broadcast({ t: "ev", name: evName, payload }, { droppable: evName === "petMotion" });
       });
     });
     localEngine.on("shopCatalog", (cat) => {
