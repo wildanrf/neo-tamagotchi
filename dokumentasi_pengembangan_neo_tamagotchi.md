@@ -22,6 +22,11 @@ neo-tamagotchi/
 │   └── pet-state.bak.json     # Cadangan save sebelumnya
 ├── test/
 │   └── *.test.js              # Test otomatis per fitur, berjalan paralel (npm test)
+├── docs/                      # Versi PWA mandiri untuk GitHub Pages (tanpa server Node.js)
+│   ├── index.html, host.css   # Antarmuka responsif HP/tablet/laptop + kontrol sentuh & sensor
+│   ├── local-engine.js        # Mesin simulasi mandiri di browser (localStorage + export/import)
+│   ├── manifest.json, sw.js   # Konfigurasi PWA installable & mode offline
+│   └── icon-192.png, 512.png  # Ikon aplikasi untuk Home Screen HP
 └── public/
     ├── index.html, host.css   # Layar laptop: kamar, permainan, misi, dan pengaturan
     ├── controller.html, .css  # Layar HP: tombol perawatan, mini-game, dan sensor gerak
@@ -106,11 +111,32 @@ Menambahkan perlindungan agar pemakaian harian di laptop lebih aman dan bebas st
 
 ### Tahap 5 — Toko, Aksesori & Dekorasi Kamar
 Koin dari mini-game dan misi kini bisa dibelanjakan lewat tombol `🛍️ Toko` di laptop maupun HP.
-* **Camilan (langsung dimakan):** Kue Kering (8), Jus Energi (15), Kue Stroberi (18). Dihitung sebagai aksi memberi makan untuk misi dan kombo. Pembelian ditolak tanpa memotong koin saat Chippy masih telur, tidur, dititipkan, atau stat terkait sudah penuh.
+* **Camilan (langsung dimakan):** Kue Kering (8), Jus Energi (15), Kue Stroberi (18), serta 3 camilan bereaksi lucu: **Cabai Pedas** (10), **Lemon Asam** (10), dan **Es Krim Dingin** (12). Dihitung sebagai aksi memberi makan untuk misi dan kombo. Pembelian camilan biasa ditolak tanpa memotong koin saat stat terkait sudah penuh, sedangkan camilan bereaksi lucu tetap bisa dimakan kapan saja selama Chippy bangun.
+* **Warna Badan Chippy:** 6 pilihan warna tubuh — Mint Ceria (gratis), Biru Langit (50), Kuning Lemon (50), Persik Hangat (60), Ungu Lavender (60), dan Pink Stroberi (75). Berubah otomatis di layar laptop, HP, dan saat mengintip dari rumah Penitipan.
 * **Aksesori:** Kepala (Topi Pesta 40, Kupluk 60, Mahkota 150), Wajah (Kacamata Bulat 45, Kacamata Hitam 70), Leher (Pita Merah 35, Syal Hangat 60). Satu per slot; bisa dilepas dan dipakai lagi. Halo dan bando bawaan disembunyikan saat memakai topi.
 * **Tema Kamar:** Kamar Ceria (gratis), Bawah Laut (120), Taman Sakura (120), Luar Angkasa (180).
 * **Kepemilikan:** Barang milik keluarga, jadi tetap ada setelah *Telur Baru*. Harga, saldo, dan kepemilikan selalu diperiksa server.
-* **Menambah barang:** Tambahkan entri di `catalog.js`, lalu gambar (`ACCESSORY_ART`) atau warna (`ROOM_THEMES`) dengan `id` yang sama di `public/shop.js`.
+* **Menambah barang:** Tambahkan entri di `catalog.js`, lalu gambar (`ACCESSORY_ART`), warna tubuh (`BODY_COLORS`), atau tema (`ROOM_THEMES`) dengan `id` yang sama di `public/shop.js`.
+
+### Tahap 6 — Interaksi Ekspresif, Reaksi Lucu, Benda Interaktif & Opsi Ramah Sensorik
+Dirancang agar umpan balik sebab-akibat lebih kaya, lucu, dan nyaman untuk eksplorasi santai (ramah sensorik).
+* **Mengusap dengan Tangan & Kegirangan (*Giggle*):** Saat diusap, muncul tangan SVG yang mengayun lembut di atas kepala Chippy (manset mengikuti warna pengasuh), badan memipih hangat (*squish*), mulut tertawa terbuka, dan pipi makin merona disertai suara `purr`. Usapan ke-5 beruntun memicu reaksi **kegirangan (`giggle`)** dengan mata `> <`, lompat goyang, partikel `💖 ✨ 🎵 😆`, dan suara cekikikan.
+* **Reaksi Lucu Camilan, Mandi & Mini-Game:**
+  * 🌶️ **Cabai Pedas:** Muka memerah (`🥵`), mata melotot, mulut `O`, melompat kepedasan + suara `spicy`.
+  * 🍋 **Lemon Asam:** Mata menyipit `> <` (`😖`), mulut keriting, badan mengkerut bergetar + suara `sour`.
+  * 🍦 **Es Krim Dingin:** Semu biru es (`🥶`), menggigil cepat, salju `❄️` + suara `cold`.
+  * 🫧 **Mandi Busa:** Chippy mengibaskan badan cepat kiri-kanan + suara cipratan `splash`.
+  * Di *Tangkap Camilan*, selain Pup (`💩`), kini ikut jatuh juga 🌶️ Cabai dan 🍦 Es Krim (+20 poin) yang langsung memicu reaksi lucu di tengah permainan.
+* **5 Benda Kamar Interaktif:** Bebek karet (`quack`), lampu dinding (nyala/mati `click`), jendela kamar (burung/kupu-kupu/ikan/bintang jatuh sesuai tema), tanaman pot (mekar bunga), dan rak mainan (melodi kotak musik `twinkle`).
+* **Opsi Ramah Sensorik (`⚙️ Pengaturan`):**
+  * **Slider Volume Terpisah:** Volume musik dan volume efek suara (`0%–100%`) tersimpan di browser dengan pratinjau nada lembut.
+  * **Mode Main Bebas (tanpa sakit):** Menjaga seluruh stat minimal `50%`, menyembuhkan dan mencegah Chippy jatuh sakit, serta tidak mengurangi disiplin saat panggilan terlewat.
+
+### Tahap 7 — Versi PWA Mandiri (`docs/`) & Main Bareng Online Antar HP
+Memungkinkan game di-install sebagai aplikasi (PWA) di HP, tablet, maupun laptop dan dimainkan **offline** maupun **online bareng teman jarak jauh** tanpa server sendiri.
+* Seluruh simulasi, mini-game (dengan *real delta time*), toko, misi harian solo (*Beri makan 2x*, *Elus sampai tertawa*, *Main 1 mini-game*), dan opsi ramah sensorik berjalan di `docs/local-engine.js` dengan penyimpanan `localStorage`.
+* Dilengkapi `manifest.json`, `sw.js`, ikon `192px` & `512px`, kontrol sentuh mini-game di layar, sensor gerak HTTPS otomatis, tombol `📲 Pasang`, serta tombol **Simpan / Muat File Progres (JSON)** di `⚙️ Pengaturan`.
+* **Main Bareng Online (`docs/multiplayer.js`):** Menggunakan koneksi langsung WebRTC (*PeerJS*) lewat tombol **`👥 Main Bareng`**. Pemilik ruang membuat **Kode Ruang 4 huruf** (atau membagikan link `?room=XXXX` lewat WhatsApp), lalu hingga **3 teman/sepupu** (total 4 pemain: Biru, Oranye, Ungu, Hijau) bisa langsung masuk ke kamar Chippy yang sama untuk merawat, mengusap, mengirim *Ping*, dan bermain mini-game bersama dari rumah masing-masing.
 
 ### Musik & Efek Suara
 * Lagu berganti sesuai keadaan: siang, tidur (kotak musik), Tangkap Camilan, dan Gelembung Raksasa. Musik siang berubah warna dan tempo mengikuti tema kamar, dan terdengar teredam saat Chippy di Penitipan.

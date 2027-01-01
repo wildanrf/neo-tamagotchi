@@ -160,14 +160,20 @@
     return h % 24 ? `${Math.floor(h / 24)} hari ${h % 24} jam` : `${Math.floor(h / 24)} hari`;
   }
 
+  const PING_MESSAGES = {
+    feed: "Yuk bantu kasih makan Chippy!",
+    clean: "Tolong bersihin kotoran Chippy dong!",
+    play: "Ayo main mini-game bareng!",
+    hug: "Elus bareng yuk biar Chippy makin senang!",
+  };
+
   function createLocalSocket(opts = {}) {
     const storage = opts.storage || (typeof localStorage !== "undefined" ? localStorage : null);
     const listeners = new Map();
     const lastActionAt = new Map();
     const strokeCombo = { count: 0, lastAt: 0 };
-    let moveDir = 0;
-    let tiltX = 0;
-    let tiltAt = 0;
+    const moveDirs = new Map(); // slot -> -1 | 0 | 1
+    const tilts = new Map(); // slot -> { tx, at }
     let stateDirty = false;
     let ticksSinceSave = 0;
 
@@ -206,8 +212,14 @@
       try { storage.setItem(STORAGE_KEY, JSON.stringify(pet)); } catch {}
     }
 
-    function pushLog(text) {
-      pet.logs = [{ ts: Date.now(), text, actorColor: "#0ea5e9" }, ...(pet.logs || [])].slice(0, 8);
+    function pushLog(text, actor = null) {
+      pet.logs = [{
+        ts: Date.now(),
+        text,
+        actorSlot: actor?.slot ?? 0,
+        actorName: actor?.name || "Sistem",
+        actorColor: actor?.color || "#0ea5e9",
+      }, ...(pet.logs || [])].slice(0, 8);
       stateDirty = true;
     }
 
@@ -389,9 +401,15 @@
 
     function getSteering() {
       const now = Date.now();
-      if (moveDir !== 0) return moveDir;
-      if (now - tiltAt <= 1200 && Math.abs(tiltX) > 0.06) return clamp(tiltX, -1, 1);
-      return 0;
+      const vals = [];
+      for (const dir of moveDirs.values()) {
+        if (dir !== 0) vals.push(dir);
+      }
+      for (const t of tilts.values()) {
+        if (now - t.at <= 1200 && Math.abs(t.tx) > 0.06) vals.push(t.tx);
+      }
+      if (vals.length === 0) return 0;
+      return clamp(vals.reduce((a, b) => a + b, 0) / vals.length, -1, 1);
     }
 
     function spawnCatchItem() {
@@ -700,8 +718,9 @@
           welcomeText = null;
         }
       },
-      petAction({ action } = {}) {
-        if (!allowAction("act", 180) || blockedByDaycare()) return;
+      petAction({ action } = {}, actor = null) {
+        const who = actor || { slot: 1, name: "Kamu", color: "#0ea5e9" };
+        if (!allowAction(`act:${who.slot}`, 180) || blockedByDaycare()) return;
         if (mg.active) { if (action === "cancel") stopMinigame(true); return; }
         if (action === "cancel") { pet.activeMode = pet.isSleeping ? "sleep" : "idle"; return emitState(); }
         if (pet.stage === "egg") {
@@ -712,7 +731,7 @@
         if (action === "sleep") {
           pet.isSleeping = !pet.isSleeping;
           pet.activeMode = pet.isSleeping ? "sleep" : "idle";
-          pushLog(pet.isSleeping ? `🌙 ${pet.name} tidur.` : `☀️ ${pet.name} bangun!`);
+          pushLog(pet.isSleeping ? `🌙 ${pet.name} tidur.` : `☀️ ${pet.name} bangun!`, actor);
           emitEvent(pet.isSleeping ? "sleepOn" : "sleepOff");
           savePet();
           return emitState();
@@ -726,9 +745,9 @@
           pet.stats.energy = clamp(pet.stats.energy + 4);
           pet.poopTimer -= 25;
           pet.solo.missions.feedTwo.count += 1;
-          pushLog(`🍎 Memberi makan ${pet.name}!`);
+          pushLog(`🍎 memberi makan ${pet.name}!`, actor);
           checkMissions();
-          emitEvent("feed", { amount: 1, byColor: "#0ea5e9" });
+          emitEvent("feed", { amount: 1, byColor: who.color, byName: who.name });
           savePet();
           emitState();
         } else if (action === "clean") {
@@ -738,8 +757,8 @@
           pet.poopCount = Math.max(0, pet.poopCount - 1);
           pet.stats.cleanliness = clamp(pet.stats.cleanliness + (cleaned > 0 ? 28 : 18));
           pet.stats.happiness = clamp(pet.stats.happiness + 4);
-          pushLog(cleaned > 0 ? `🧼 Membersihkan kotoran! (sisa ${pet.poopCount})` : `🧼 Memandikan ${pet.name} sampai berkilau!`);
-          emitEvent("clean", { cleaned, byColor: "#0ea5e9" });
+          pushLog(cleaned > 0 ? `🧼 membersihkan kotoran! (sisa ${pet.poopCount})` : `🧼 memandikan ${pet.name} sampai berkilau!`, actor);
+          emitEvent("clean", { cleaned, byColor: who.color });
           savePet();
           emitState();
         } else if (action === "play") {
@@ -749,8 +768,8 @@
           pet.stats.happiness = clamp(pet.stats.happiness + 8);
           pet.stats.energy = clamp(pet.stats.energy - 5);
           pet.stats.hunger = clamp(pet.stats.hunger - 2);
-          pushLog(`⚽ Mengajak ${pet.name} main bola!`);
-          emitEvent("ballThrow", { power: 1.0, byColor: "#0ea5e9" });
+          pushLog(`⚽ mengajak ${pet.name} main bola!`, actor);
+          emitEvent("ballThrow", { power: 1.0, byColor: who.color, byName: who.name });
           emitState();
         } else if (action === "heal") {
           pet.activeMode = "heal";
@@ -761,7 +780,7 @@
             pet.stats.hunger = Math.max(30, pet.stats.hunger);
             pet.stats.cleanliness = Math.max(30, clamp(pet.stats.cleanliness + 10));
             pet.stats.discipline = clamp(pet.stats.discipline + 6);
-            pushLog(`💊 Memberi obat dan ${pet.name} sembuh!`);
+            pushLog(`💊 memberi obat dan ${pet.name} sembuh!`, actor);
             emitEvent("heal", { cured: true });
           } else {
             pet.stats.happiness = clamp(pet.stats.happiness + 3);
@@ -771,8 +790,9 @@
           emitState();
         }
       },
-      petStroke() {
-        if (mg.active || !allowAction("stroke", 210) || blockedByDaycare()) return;
+      petStroke(_, actor = null) {
+        const who = actor || { slot: 1, name: "Kamu", color: "#0ea5e9" };
+        if (mg.active || !allowAction(`stroke:${who.slot}`, 210) || blockedByDaycare()) return;
         if (pet.stage === "egg") { advanceEgg(8, "touch"); return emitState(); }
         if (pet.isSleeping) {
           pet.stats.energy = clamp(pet.stats.energy + 1.5);
@@ -789,7 +809,7 @@
           pet.solo.missions.giggleOnce.count += 1;
           checkMissions();
         }
-        emitEvent("petted", { bySlot: 1, byColor: "#0ea5e9", streak: strokeCombo.count, giggle });
+        emitEvent("petted", { bySlot: who.slot, byColor: who.color, byName: who.name, streak: strokeCombo.count, giggle });
         stateDirty = true;
         emitState();
       },
@@ -801,44 +821,60 @@
         stateDirty = true;
         emitState();
       },
-      motionTilt({ tx } = {}) {
-        tiltX = clamp(Number(tx) || 0, -1, 1);
-        tiltAt = Date.now();
-        if (!mg.active) fire("petMotion", { tx: Math.abs(tiltX) > 0.05 ? tiltX : 0 });
+      motionTilt({ tx } = {}, actor = null) {
+        const slot = actor?.slot ?? 1;
+        const v = clamp(Number(tx) || 0, -1, 1);
+        tilts.set(slot, { tx: v, at: Date.now() });
+        if (!mg.active) fire("petMotion", { tx: getSteering() });
       },
-      motionShake({ intensity } = {}) {
+      motionShake({ intensity } = {}, actor = null) {
+        const who = actor || { slot: 1, name: "Kamu", color: "#0ea5e9" };
         const force = clamp(Number(intensity) || 1, 0.6, 1.8);
         if (mg.active) {
           if (mg.type === "catch") handleDash();
           else if (mg.type === "bubble") handlePump(force);
           return;
         }
-        if (!allowAction("shake", 260) || blockedByDaycare()) return;
+        if (!allowAction(`shake:${who.slot}`, 260) || blockedByDaycare()) return;
         if (pet.stage === "egg") { advanceEgg(14 * force, "shake"); return emitState(); }
         if (pet.isSleeping) return emitEvent("notice", { text: "Ayun pelan saja agar tidak membangunkan Chippy!" });
         if (pet.poopCount > 0) {
           pet.poopCount = 0;
           pet.stats.cleanliness = clamp(pet.stats.cleanliness + 35);
-          pushLog("🧼 Menyapu bersih semua kotoran dengan goyangan HP!");
-          emitEvent("clean", { cleaned: 3, mega: true, byColor: "#0ea5e9" });
+          pushLog("🧼 menyapu bersih semua kotoran dengan goyangan HP!", actor);
+          emitEvent("clean", { cleaned: 3, mega: true, byColor: who.color });
           savePet();
         } else {
           pet.activeMode = "play";
           pet.stats.happiness = clamp(pet.stats.happiness + 7);
           pet.stats.energy = clamp(pet.stats.energy - 4);
-          emitEvent("ballThrow", { power: force, byColor: "#0ea5e9" });
+          emitEvent("ballThrow", { power: force, byColor: who.color, byName: who.name });
         }
+        emitState();
+      },
+      coopPing({ key } = {}, actor = null) {
+        const who = actor || { slot: 1, name: "Teman", color: "#0ea5e9" };
+        if (!PING_MESSAGES[key] || !allowAction(`ping:${who.slot}`, 2500)) return;
+        const payload = { fromSlot: who.slot, fromName: who.name, fromColor: who.color, key, text: PING_MESSAGES[key] };
+        fire("coopPing", payload);
+        pushLog(`📣 "${PING_MESSAGES[key]}"`, who);
         emitState();
       },
       startMinigame({ type } = {}) { if (allowAction("startMg", 400)) startMinigame(type); },
       stopMinigame() { stopMinigame(true); },
       dismissMgResult() { mg.lastResult = null; emitMgState(); },
-      mgMove({ dir } = {}) { moveDir = Math.max(-1, Math.min(1, Number(dir) || 0)); },
+      mgMove({ dir } = {}, actor = null) {
+        const slot = actor?.slot ?? 1;
+        const v = Math.max(-1, Math.min(1, Number(dir) || 0));
+        if (v === 0) moveDirs.delete(slot);
+        else moveDirs.set(slot, v);
+      },
       mgDash() { handleDash(); },
       mgPump({ intensity } = {}) { handlePump(Number(intensity) || 1); },
-      shopBuy({ id } = {}) {
+      shopBuy({ id } = {}, actor = null) {
+        const who = actor || { slot: 1, name: "Kamu", color: "#0ea5e9" };
         const item = findItem(id);
-        if (!item || !allowAction("shop", 250)) return;
+        if (!item || !allowAction(`shop:${who.slot}`, 250)) return;
         if (mg.active) return emitEvent("notice", { text: "Selesaikan mini-game dulu, ya!" });
         if (pet.shop.owned.includes(item.id)) return emitEvent("notice", { text: `${item.name} sudah dimiliki.` });
         if (pet.coins < item.price) return emitEvent("notice", { text: `Koin kurang ${item.price - Math.floor(pet.coins)} untuk ${item.name}.` });
@@ -857,14 +893,14 @@
           pet.poopTimer -= 25;
           pet.solo.missions.feedTwo.count += 1;
           checkMissions();
-          emitEvent("feed", { amount: 1, icon: item.icon, reaction: item.reaction || null, byColor: "#0ea5e9" });
+          emitEvent("feed", { amount: 1, icon: item.icon, reaction: item.reaction || null, byColor: who.color, byName: who.name });
         } else {
           pet.shop.owned.push(item.id);
           wearItem(item);
         }
-        const text = `Membeli ${item.name} (-${item.price} Koin)`;
-        pushLog(`🛍️ ${text}`);
-        emitEvent("shop", { text });
+        const text = `membeli ${item.name} (-${item.price} Koin)`;
+        pushLog(`🛍️ ${text}`, actor);
+        emitEvent("shop", { text: actor ? `${who.name} ${text}` : `Membeli ${item.name} (-${item.price} Koin)` });
         savePet();
         emitState();
       },
@@ -965,8 +1001,15 @@
         if (!listeners.has(event)) listeners.set(event, []);
         listeners.get(event).push(fn);
       },
-      emit(event, payload) {
-        handlers[event]?.(payload);
+      emit(event, payload, actor = null) {
+        handlers[event]?.(payload, actor);
+      },
+      getSnapshot() {
+        return { catalog: CATALOG, petState: publicPetState(), mgState: publicMgState() };
+      },
+      clearActor(slot) {
+        moveDirs.delete(slot);
+        tilts.delete(slot);
       },
       exportSave() {
         savePet();

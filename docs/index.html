@@ -21,6 +21,7 @@
       <div class="brand">Neo Tamagotchi</div>
       <span class="chip coin" id="coinChip">🪙 0</span>
       <span class="chip sandbox" id="sandboxChip" hidden>🌈 Main Bebas</span>
+      <button class="tool" id="btnCoop">👥 Main Bareng</button>
       <button class="tool install" id="btnInstall" hidden>📲 Pasang</button>
       <button class="tool" id="btnMotion" hidden>📱 Sensor</button>
       <button class="tool" id="btnFullscreen" title="Tekan F">⛶ Layar Penuh</button>
@@ -366,12 +367,68 @@
     </div>
   </dialog>
 
+  <dialog class="shop-dialog" id="coopDialog" aria-label="Main Bareng Online" style="width:min(480px, calc(100vw - 20px));">
+    <div class="shop-head"><div class="shop-head-row"><h2>👥 Main Bareng Online</h2><button class="shop-close" id="btnCloseCoop">Tutup</button></div></div>
+    <div class="settings coop-box">
+      <div id="coopSetupView" class="coop-box">
+        <div>
+          <label for="coopName">Namamu</label>
+          <input id="coopName" maxlength="14" placeholder="Tulis namamu" autocomplete="off" style="margin-top:4px;" />
+          <div class="name-picks">
+            <button type="button" data-pick="Mas Abyan">Mas Abyan</button>
+            <button type="button" data-pick="Raina">Raina</button>
+            <button type="button" data-pick="Sepupu">Sepupu</button>
+            <button type="button" data-pick="Ayah">Ayah</button>
+            <button type="button" data-pick="Bunda">Bunda</button>
+          </div>
+        </div>
+        <div class="coop-card">
+          <strong>1. Ajak teman masuk ke kamarmu</strong>
+          <p>Bagikan kode ruang atau link WhatsApp ke Raina / sepupu (maksimal 4 pemain).</p>
+          <button type="button" class="btn-main" id="btnHostRoom">🏠 Buat Ruang Main Bareng</button>
+        </div>
+        <div class="coop-card">
+          <strong>2. Atau gabung ke kamar teman</strong>
+          <form id="joinRoomForm" class="row">
+            <input id="joinCodeInput" maxlength="6" placeholder="Kode 4 huruf (mis. ABCD)" autocomplete="off" style="text-transform:uppercase; font-weight:800; letter-spacing:0.12em;" />
+            <button class="btn-main" id="btnJoinRoom">Gabung</button>
+          </form>
+        </div>
+      </div>
+
+      <div id="coopLiveView" class="coop-box" hidden>
+        <div class="coop-card">
+          <div class="row"><strong>Kode Ruang</strong><span id="coopRoleBadge"></span></div>
+          <div class="room-code-big" id="coopCodeDisplay">----</div>
+          <button type="button" class="btn-main" id="btnShareRoom">📤 Bagikan Link / Salin Kode</button>
+        </div>
+        <div>
+          <label>Pemain di kamar ini</label>
+          <div class="peer-list" id="coopPeerList" style="margin-top:6px;"></div>
+        </div>
+        <div>
+          <label>📣 Panggil teman</label>
+          <div class="ping-grid" style="margin-top:6px;">
+            <button type="button" data-ping="feed">🍎 Kasih makan</button>
+            <button type="button" data-ping="clean">🧼 Bersihkan</button>
+            <button type="button" data-ping="play">🎮 Main yuk</button>
+            <button type="button" data-ping="hug">❤️ Elus bareng</button>
+          </div>
+        </div>
+        <button type="button" class="btn-danger" id="btnLeaveRoom" style="width:100%;"><span>✖ Keluar dari Ruang</span></button>
+      </div>
+
+      <div class="coop-status" id="coopStatus" role="status"></div>
+    </div>
+  </dialog>
+
   <script src="./local-engine.js"></script>
+  <script src="./multiplayer.js"></script>
   <script src="./shop.js"></script>
   <script src="./chippy.js"></script>
   <script src="./audio.js"></script>
   <script>
-    const socket = createLocalSocket();
+    const socket = createMultiplayerSocket(createLocalSocket());
     const $ = (id) => document.getElementById(id);
     $("petBodyAnim").innerHTML = CHIPPY_ART;
     const careBar = createCareBar($("careBar"), (action) => {
@@ -926,6 +983,11 @@
     // ---------- Local Engine Listeners ----------
     socket.on("petState", renderUI);
     socket.on("petMotion", ({ tx }) => { motionTiltX = Number(tx) || 0; });
+    socket.on("coopPing", ({ fromName, fromColor, text }) => {
+      showPingBubble(fromName, fromColor, text);
+      beep(587, 0.08, "triangle", 0.07);
+      setTimeout(() => beep(784, 0.1, "triangle", 0.07), 90);
+    });
 
     socket.on("mgState", (next) => {
       const before = mgState.countdown || 0;
@@ -1478,6 +1540,130 @@
       $("btnInstall").hidden = true;
       showToast("Neo Tamagotchi terpasang di layar utama!");
     });
+
+    // ---------- Main Bareng Online (PeerJS WebRTC) ----------
+    const COOP_NAME_KEY = "neo_tama_pwa_name";
+    try { $("coopName").value = localStorage.getItem(COOP_NAME_KEY) || "Mas Abyan"; } catch {}
+    document.querySelectorAll("[data-pick]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        $("coopName").value = btn.dataset.pick;
+        try { localStorage.setItem(COOP_NAME_KEY, btn.dataset.pick); } catch {}
+      });
+    });
+
+    function setCoopStatus(text = "", isErr = false) {
+      $("coopStatus").textContent = text;
+      $("coopStatus").classList.toggle("err", isErr);
+    }
+
+    function renderRoomStatus(st) {
+      const online = st.mode === "host" || st.mode === "guest";
+      $("coopSetupView").hidden = online;
+      $("coopLiveView").hidden = !online;
+      $("btnCoop").classList.toggle("coop-live", online);
+      $("btnCoop").textContent = online ? `👥 ${st.code} (${st.peers.length})` : "👥 Main Bareng";
+      if (online) {
+        $("coopCodeDisplay").textContent = st.code;
+        $("coopRoleBadge").textContent = st.mode === "host" ? "Pemilik Ruang" : "Tamu";
+        $("btnLeaveRoom").querySelector("span").textContent = st.mode === "host" ? "✖ Tutup Ruang" : "✖ Keluar dari Ruang";
+        const list = $("coopPeerList");
+        list.innerHTML = "";
+        (st.peers || []).forEach((p) => {
+          const span = document.createElement("span");
+          span.className = "peer-pill";
+          span.innerHTML = `<span class="peer-dot" style="background:${p.color}"></span>`;
+          span.appendChild(document.createTextNode(p.isHost ? `${p.name} ⭐` : p.name));
+          list.appendChild(span);
+        });
+      }
+      if (st.message) setCoopStatus(st.message, false);
+    }
+    socket.on("roomStatus", renderRoomStatus);
+
+    $("btnCoop").addEventListener("click", () => {
+      ensureAudio();
+      setCoopStatus("");
+      $("coopDialog").showModal();
+    });
+    $("btnCloseCoop").addEventListener("click", () => $("coopDialog").close());
+    $("coopDialog").addEventListener("click", (e) => { if (e.target === $("coopDialog")) $("coopDialog").close(); });
+
+    $("btnHostRoom").addEventListener("click", async () => {
+      const name = $("coopName").value.trim() || "Mas Abyan";
+      try { localStorage.setItem(COOP_NAME_KEY, name); } catch {}
+      $("btnHostRoom").disabled = true;
+      setCoopStatus("Membuat ruang online...");
+      try {
+        await socket.hostRoom(name);
+        setCoopStatus("Ruang siap! Bagikan kode atau link ke teman.");
+      } catch (err) {
+        setCoopStatus(err.message || "Gagal membuat ruang.", true);
+      } finally {
+        $("btnHostRoom").disabled = false;
+      }
+    });
+
+    $("joinRoomForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = $("coopName").value.trim() || "Teman";
+      const code = $("joinCodeInput").value.trim();
+      try { localStorage.setItem(COOP_NAME_KEY, name); } catch {}
+      $("btnJoinRoom").disabled = true;
+      setCoopStatus("Menghubungkan...");
+      try {
+        await socket.joinRoom(code, name);
+        setCoopStatus("Berhasil bergabung!");
+        setTimeout(() => $("coopDialog").close(), 650);
+      } catch (err) {
+        setCoopStatus(err.message || "Gagal bergabung.", true);
+      } finally {
+        $("btnJoinRoom").disabled = false;
+      }
+    });
+
+    $("btnLeaveRoom").addEventListener("click", () => {
+      socket.leaveRoom("Keluar dari ruang main bareng.");
+      setCoopStatus("");
+    });
+
+    $("btnShareRoom").addEventListener("click", async () => {
+      const info = socket.getRoomInfo();
+      if (!info.code) return;
+      const url = `${location.origin}${location.pathname}?room=${info.code}`;
+      const text = `Yuk main bareng Chippy di Neo Tamagotchi! Kode ruang: ${info.code}`;
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: "Neo Tamagotchi — Main Bareng", text, url });
+        } else {
+          await navigator.clipboard.writeText(`${text}\n${url}`);
+          setCoopStatus("Link & kode ruang disalin! Tinggal tempel di WhatsApp.");
+        }
+      } catch {
+        try {
+          await navigator.clipboard.writeText(`${text}\n${url}`);
+          setCoopStatus("Link & kode ruang disalin!");
+        } catch {
+          setCoopStatus(`Kode ruang: ${info.code}`);
+        }
+      }
+    });
+
+    document.querySelectorAll("[data-ping]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        socket.emit("coopPing", { key: btn.dataset.ping });
+        $("coopDialog").close();
+      });
+    });
+
+    // Jika dibuka lewat link undangan (?room=XXXX), langsung siapkan kotak gabung ruang
+    const inviteRoom = new URLSearchParams(location.search).get("room");
+    if (inviteRoom) {
+      $("joinCodeInput").value = inviteRoom.toUpperCase().slice(0, 6);
+      setTimeout(() => {
+        $("coopDialog").showModal();
+        setCoopStatus(`Tekan Gabung untuk masuk ke ruang ${$("joinCodeInput").value}!`);
+      }, 300);
+    }
 
     // Daftarkan Service Worker untuk main offline
     if ("serviceWorker" in navigator) {

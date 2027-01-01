@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { createLocalSocket } = require("../docs/local-engine");
+const { createMultiplayerSocket } = require("../docs/multiplayer");
 const { wait } = require("./helper");
 
 function memStorage() {
@@ -61,4 +62,97 @@ test("PWA mandiri: menetas, elus giggle, camilan lucu, ganti warna, sandbox, dan
   assert.ok(fs.existsSync(path.join(__dirname, "../docs/sw.js")));
   assert.ok(fs.existsSync(path.join(__dirname, "../docs/icon-192.png")));
   assert.ok(fs.existsSync(path.join(__dirname, "../docs/icon-512.png")));
+});
+
+test("Main Bareng Online (Peer-to-Peer): host + tamu sinkron, aksi & ping diteruskan, pengaturan tamu diblokir", async (t) => {
+  // Mock PeerJS in-memory untuk menguji alur Host <-> Guest tanpa butuh internet
+  const registry = new Map();
+  class MockConn {
+    constructor() { this.open = false; this.h = {}; this.other = null; }
+    on(ev, fn) { (this.h[ev] ||= []).push(fn); }
+    fire(ev, val) { (this.h[ev] || []).forEach((fn) => fn(val)); }
+    send(msg) { if (this.open && this.other?.open) queueMicrotask(() => this.other.fire("data", msg)); }
+    close() {
+      if (!this.open) return;
+      this.open = false;
+      this.fire("close");
+      if (this.other?.open) { this.other.open = false; this.other.fire("close"); }
+    }
+  }
+  class MockPeer {
+    constructor(id) {
+      this.id = id || `g_${Math.random().toString(36).slice(2, 8)}`;
+      this.h = {};
+      registry.set(this.id, this);
+      queueMicrotask(() => this.fire("open", this.id));
+    }
+    on(ev, fn) { (this.h[ev] ||= []).push(fn); }
+    fire(ev, val) { (this.h[ev] || []).forEach((fn) => fn(val)); }
+    connect(targetId) {
+      const a = new MockConn();
+      const b = new MockConn();
+      a.other = b; b.other = a;
+      const target = registry.get(targetId);
+      queueMicrotask(() => {
+        if (!target) return this.fire("error", { type: "peer-unavailable" });
+        a.open = true; b.open = true;
+        target.fire("connection", b);
+        a.fire("open");
+      });
+      return a;
+    }
+    destroy() { registry.delete(this.id); }
+  }
+
+  const hostEng = createLocalSocket({ storage: memStorage() });
+  const guestEng = createLocalSocket({ storage: memStorage() });
+  const host = createMultiplayerSocket(hostEng, { Peer: MockPeer });
+  const guest = createMultiplayerSocket(guestEng, { Peer: MockPeer });
+  t.after(() => { host.destroy(); guest.destroy(); });
+
+  let hostState = null;
+  let guestState = null;
+  const hostEvents = [];
+  const guestPings = [];
+  host.on("petState", (s) => { hostState = s; });
+  host.on("petEvent", (e) => hostEvents.push(e));
+  guest.on("petState", (s) => { guestState = s; });
+  guest.on("coopPing", (p) => guestPings.push(p));
+
+  host.emit("registerHost");
+  // Tetaskan Chippy milik host
+  for (let i = 0; i < 8; i++) { host.emit("petAction", { action: "feed" }); await wait(190); }
+  assert.equal(hostState.stage, "baby");
+
+  // Host buat ruang, Raina gabung
+  const { code } = await host.hostRoom("Mas Abyan");
+  const joined = await guest.joinRoom(code, "Raina");
+  assert.equal(joined.me.slot, 2);
+  assert.equal(joined.me.color, "#f97316");
+  assert.equal(guestState.stage, "baby");
+  assert.equal(host.getRoomInfo().peers.length, 2);
+
+  // Raina mengelus Chippy -> Host menerima event petted dengan warna Oranye (#f97316)
+  guest.emit("petStroke");
+  await wait(80);
+  const petEv = hostEvents.find((e) => e.type === "petted" && e.byName === "Raina");
+  assert.ok(petEv);
+  assert.equal(petEv.byColor, "#f97316");
+
+  // Raina mengirim Ping -> diterima kembali di kamar
+  guest.emit("coopPing", { key: "hug" });
+  await wait(80);
+  assert.equal(guestPings.length, 1);
+  assert.equal(guestPings[0].fromName, "Raina");
+
+  // Tamu tidak bisa resetPet milik host
+  guest.emit("resetPet");
+  await wait(80);
+  assert.equal(hostState.stage, "baby");
+
+  // Raina keluar -> kembali ke Chippy lokalnya (masih telur)
+  guest.leaveRoom();
+  await wait(50);
+  assert.equal(guestState.stage, "egg");
+  assert.equal(host.getRoomInfo().peers.length, 1);
 });

@@ -1,0 +1,368 @@
+// Jembatan Main Bareng Online antar HP (WebRTC Peer-to-Peer lewat PeerJS, tanpa server sendiri).
+// Mendukung hingga 4 pemain bersamaan: Pemilik Ruang (Biru) + hingga 3 Tamu (Oranye, Ungu, Hijau).
+(function (root) {
+  const PEERJS_CDN = "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js";
+  const ROOM_PREFIX = "neo-tama-";
+  const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // tanpa 0/O/1/I/L agar mudah dibaca
+  const SLOT_COLORS = { 1: "#0ea5e9", 2: "#f97316", 3: "#a855f7", 4: "#10b981" };
+  const GUEST_ALLOWED = new Set([
+    "petAction", "petStroke", "ballCatch", "motionTilt", "motionShake", "coopPing",
+    "startMinigame", "stopMinigame", "dismissMgResult", "mgMove", "mgDash", "mgPump",
+    "shopBuy", "shopWear", "setDaycare",
+  ]);
+  const RELAY_EVENTS = ["petState", "petEvent", "mgState", "mgFx", "petMotion", "coopPing"];
+
+  let peerScriptPromise = null;
+  function loadPeerJs() {
+    if (typeof root.Peer === "function") return Promise.resolve(root.Peer);
+    if (!peerScriptPromise) {
+      peerScriptPromise = new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = PEERJS_CDN;
+        s.async = true;
+        s.onload = () => (typeof root.Peer === "function" ? resolve(root.Peer) : reject(new Error("PeerJS gagal dimuat")));
+        s.onerror = () => {
+          peerScriptPromise = null;
+          reject(new Error("Butuh koneksi internet untuk Main Bareng Online."));
+        };
+        document.head.appendChild(s);
+      });
+    }
+    return peerScriptPromise;
+  }
+
+  function randomCode() {
+    let out = "";
+    for (let i = 0; i < 4; i++) out += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+    return out;
+  }
+
+  function cleanCode(raw) {
+    return String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  }
+
+  function cleanName(raw, fallback = "Pemain") {
+    return String(raw || "").trim().slice(0, 14) || fallback;
+  }
+
+  function createMultiplayerSocket(localEngine, opts = {}) {
+    const PeerFactory = opts.Peer || null;
+    const listeners = new Map();
+    let mode = "solo"; // 'solo' | 'host' | 'guest'
+    let roomCode = "";
+    let myInfo = { slot: 1, name: "Mas Abyan", color: SLOT_COLORS[1] };
+    let peer = null;
+    let hostConn = null;
+    const guests = new Map(); // conn -> { slot, name, color }
+    let peerList = [];
+
+    function fire(event, payload) {
+      const fns = listeners.get(event);
+      if (!fns) return;
+      for (const fn of fns) fn(payload);
+    }
+
+    function broadcast(msg) {
+      for (const conn of guests.keys()) {
+        if (conn.open) {
+          try { conn.send(msg); } catch {}
+        }
+      }
+    }
+
+    function emitRoomStatus(extra = {}) {
+      const status = {
+        mode,
+        code: roomCode,
+        me: myInfo,
+        peers: peerList,
+        ...extra,
+      };
+      fire("roomStatus", status);
+      if (mode === "host") broadcast({ t: "peers", peers: peerList });
+    }
+
+    function refreshHostPeers() {
+      peerList = [
+        { slot: 1, name: myInfo.name, color: myInfo.color, isHost: true },
+        ...Array.from(guests.values()).map((g) => ({ slot: g.slot, name: g.name, color: g.color, isHost: false })),
+      ].sort((a, b) => a.slot - b.slot);
+      emitRoomStatus();
+    }
+
+    function freeSlot() {
+      const used = new Set([1, ...Array.from(guests.values()).map((g) => g.slot)]);
+      for (const s of [2, 3, 4]) if (!used.has(s)) return s;
+      return null;
+    }
+
+    // Teruskan semua event dari localEngine ke UI lokal (saat solo/host) dan ke semua tamu (saat host)
+    RELAY_EVENTS.forEach((evName) => {
+      localEngine.on(evName, (payload) => {
+        if (mode === "guest") return;
+        fire(evName, payload);
+        if (mode === "host") broadcast({ t: "ev", name: evName, payload });
+      });
+    });
+    localEngine.on("shopCatalog", (cat) => {
+      if (mode !== "guest") fire("shopCatalog", cat);
+    });
+
+    function cleanupPeer() {
+      if (hostConn) {
+        try { hostConn.close(); } catch {}
+        hostConn = null;
+      }
+      for (const conn of guests.keys()) {
+        try { conn.close(); } catch {}
+      }
+      guests.clear();
+      if (peer) {
+        try { peer.destroy(); } catch {}
+        peer = null;
+      }
+    }
+
+    function leaveRoom(reasonText = "") {
+      const wasOnline = mode !== "solo";
+      cleanupPeer();
+      mode = "solo";
+      roomCode = "";
+      peerList = [];
+      myInfo = { ...myInfo, slot: 1, color: SLOT_COLORS[1] };
+      emitRoomStatus({ message: reasonText });
+      if (wasOnline) {
+        const snap = localEngine.getSnapshot();
+        fire("shopCatalog", snap.catalog);
+        fire("petState", snap.petState);
+        fire("mgState", snap.mgState);
+        if (reasonText) fire("petEvent", { type: "notice", text: reasonText });
+      }
+    }
+
+    async function getPeerCtor() {
+      if (PeerFactory) return PeerFactory;
+      return loadPeerJs();
+    }
+
+    async function hostRoom(name) {
+      cleanupPeer();
+      myInfo = { slot: 1, name: cleanName(name, "Host"), color: SLOT_COLORS[1] };
+      emitRoomStatus({ connecting: true, message: "Membuat ruang online..." });
+
+      const PeerCtor = await getPeerCtor();
+      const code = randomCode();
+
+      return new Promise((resolve, reject) => {
+        const p = new PeerCtor(ROOM_PREFIX + code, {
+          config: {
+            iceServers: [
+              { urls: "stun:stun.l.google.com:19302" },
+              { urls: "stun:stun1.l.google.com:19302" },
+            ],
+          },
+        });
+        peer = p;
+
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          leaveRoom("Waktu koneksi habis. Coba lagi.");
+          reject(new Error("Waktu koneksi habis."));
+        }, 12000);
+
+        p.on("open", () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          mode = "host";
+          roomCode = code;
+          refreshHostPeers();
+          fire("petEvent", { type: "notice", text: `Ruang ${code} aktif! Bagikan kode ke teman.` });
+          resolve({ code });
+        });
+
+        p.on("connection", (conn) => {
+          conn.on("data", (msg) => {
+            if (!msg || typeof msg !== "object") return;
+            if (msg.t === "hello") {
+              const slot = freeSlot();
+              if (!slot) {
+                try { conn.send({ t: "full", text: "Ruang sudah penuh (maksimal 4 pemain)." }); } catch {}
+                setTimeout(() => { try { conn.close(); } catch {} }, 250);
+                return;
+              }
+              const guest = { slot, name: cleanName(msg.name, `Teman ${slot}`), color: SLOT_COLORS[slot] };
+              guests.set(conn, guest);
+              refreshHostPeers();
+              const snap = localEngine.getSnapshot();
+              try {
+                conn.send({ t: "welcome", me: guest, code: roomCode, peers: peerList, snap });
+              } catch {}
+              const joinNotice = `👋 ${guest.name} bergabung ke kamar!`;
+              fire("petEvent", { type: "notice", text: joinNotice });
+              broadcast({ t: "ev", name: "petEvent", payload: { type: "notice", text: joinNotice } });
+            } else if (msg.t === "act") {
+              const guest = guests.get(conn);
+              if (!guest || !GUEST_ALLOWED.has(msg.event)) return;
+              localEngine.emit(msg.event, msg.payload, guest);
+            }
+          });
+
+          const onGone = () => {
+            const guest = guests.get(conn);
+            if (!guest) return;
+            guests.delete(conn);
+            localEngine.clearActor(guest.slot);
+            refreshHostPeers();
+            const bye = `${guest.name} keluar dari ruang.`;
+            fire("petEvent", { type: "notice", text: bye });
+            broadcast({ t: "ev", name: "petEvent", payload: { type: "notice", text: bye } });
+          };
+          conn.on("close", onGone);
+          conn.on("error", onGone);
+        });
+
+        p.on("error", (err) => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            leaveRoom("Gagal membuat ruang online.");
+            reject(err);
+          } else {
+            fire("petEvent", { type: "notice", text: "Koneksi ruang terganggu." });
+          }
+        });
+      });
+    }
+
+    async function joinRoom(rawCode, name) {
+      const code = cleanCode(rawCode);
+      if (code.length < 4) throw new Error("Masukkan 4 huruf/angka kode ruang.");
+      cleanupPeer();
+      const guestName = cleanName(name, "Teman");
+      emitRoomStatus({ connecting: true, message: `Menghubungkan ke ruang ${code}...` });
+
+      const PeerCtor = await getPeerCtor();
+
+      return new Promise((resolve, reject) => {
+        const p = new PeerCtor(undefined, {
+          config: {
+            iceServers: [
+              { urls: "stun:stun.l.google.com:19302" },
+              { urls: "stun:stun1.l.google.com:19302" },
+            ],
+          },
+        });
+        peer = p;
+
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          leaveRoom("Ruang tidak ditemukan atau sedang offline.");
+          reject(new Error("Ruang tidak ditemukan. Pastikan kode benar dan pemilik ruang sedang membuka game."));
+        }, 12000);
+
+        p.on("open", () => {
+          const conn = p.connect(ROOM_PREFIX + code, { reliable: true });
+          hostConn = conn;
+
+          conn.on("open", () => {
+            conn.send({ t: "hello", name: guestName });
+          });
+
+          conn.on("data", (msg) => {
+            if (!msg || typeof msg !== "object") return;
+            if (msg.t === "full") {
+              if (!settled) {
+                settled = true;
+                clearTimeout(timer);
+                leaveRoom(msg.text);
+                reject(new Error(msg.text));
+              }
+              return;
+            }
+            if (msg.t === "welcome") {
+              settled = true;
+              clearTimeout(timer);
+              mode = "guest";
+              roomCode = msg.code || code;
+              myInfo = msg.me;
+              peerList = msg.peers || [];
+              emitRoomStatus({ message: `Tersambung ke ruang ${roomCode}!` });
+              if (msg.snap) {
+                fire("shopCatalog", msg.snap.catalog);
+                fire("petState", msg.snap.petState);
+                fire("mgState", msg.snap.mgState);
+              }
+              fire("petEvent", { type: "notice", text: `Berhasil bergabung ke ruang ${roomCode}!` });
+              resolve({ code: roomCode, me: myInfo });
+            } else if (msg.t === "peers") {
+              peerList = msg.peers || [];
+              emitRoomStatus();
+            } else if (msg.t === "ev") {
+              fire(msg.name, msg.payload);
+            }
+          });
+
+          conn.on("close", () => {
+            if (mode === "guest") leaveRoom("Pemilik ruang menutup permainan bersama. Kembali ke Chippy milikmu.");
+          });
+          conn.on("error", () => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              leaveRoom("Gagal terhubung ke ruang.");
+              reject(new Error("Gagal terhubung ke ruang."));
+            }
+          });
+        });
+
+        p.on("error", (err) => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            const msg = err?.type === "peer-unavailable"
+              ? `Ruang ${code} tidak ditemukan. Pastikan pemilik ruang sedang membuka game.`
+              : "Gagal terhubung ke server Main Bareng.";
+            leaveRoom(msg);
+            reject(new Error(msg));
+          }
+        });
+      });
+    }
+
+    return {
+      on(event, fn) {
+        if (!listeners.has(event)) listeners.set(event, []);
+        listeners.get(event).push(fn);
+      },
+      emit(event, payload) {
+        if (mode === "guest") {
+          if (!GUEST_ALLOWED.has(event)) {
+            fire("petEvent", { type: "notice", text: "Pengaturan ini hanya bisa diubah oleh pemilik ruang." });
+            return;
+          }
+          if (hostConn && hostConn.open) hostConn.send({ t: "act", event, payload });
+          return;
+        }
+        localEngine.emit(event, payload, mode === "host" ? myInfo : null);
+      },
+      hostRoom,
+      joinRoom,
+      leaveRoom,
+      getRoomInfo: () => ({ mode, code: roomCode, me: myInfo, peers: peerList }),
+      exportSave: () => localEngine.exportSave(),
+      importSave: (txt) => localEngine.importSave(txt),
+      destroy: () => { cleanupPeer(); localEngine.destroy(); },
+    };
+  }
+
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = { createMultiplayerSocket };
+  } else {
+    root.createMultiplayerSocket = createMultiplayerSocket;
+  }
+})(typeof window !== "undefined" ? window : globalThis);
