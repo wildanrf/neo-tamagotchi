@@ -174,4 +174,27 @@ test("Main Bareng Online (Peer-to-Peer): host + tamu sinkron, aksi & ping diteru
   await wait(50);
   assert.equal(guestState.stage, "egg");
   assert.equal(host.getRoomInfo().peers.length, 1);
+
+  // Uji Oper Ruang ke Teman (3 pemain: Ayah Wildan -> Raina jadi Pemilik Ruang, Sepupu pindah otomatis)
+  const sepupuEng = createLocalSocket({ storage: memStorage() });
+  const sepupu = createMultiplayerSocket(sepupuEng, { Peer: MockPeer });
+  t.after(() => sepupu.destroy());
+  let sepupuState = null;
+  sepupu.on("petState", (s) => { sepupuState = s; });
+
+  await guest.joinRoom(code, "Raina");
+  await sepupu.joinRoom(code, "Sepupu");
+  assert.equal(host.getRoomInfo().peers.length, 3);
+
+  const handed = await host.transferHost();
+  assert.equal(handed.to, "Raina");
+  assert.equal(host.getRoomInfo().mode, "solo");
+
+  await wait(600);
+  assert.equal(guest.getRoomInfo().mode, "host");
+  assert.equal(guest.getRoomInfo().code, handed.newCode);
+  assert.equal(sepupu.getRoomInfo().mode, "guest");
+  assert.equal(sepupu.getRoomInfo().code, handed.newCode);
+  assert.equal(guest.getRoomInfo().peers.length, 2);
+  assert.equal(sepupuState.stage, "baby");
 });

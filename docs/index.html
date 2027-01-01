@@ -421,6 +421,7 @@
             <button type="button" data-ping="hug">❤️ Elus bareng</button>
           </div>
         </div>
+        <button type="button" class="btn-main" id="btnTransferHost" style="width:100%;" hidden>🔄 Oper Ruang ke Teman &amp; Keluar</button>
         <button type="button" class="btn-danger" id="btnLeaveRoom" style="width:100%;"><span>✖ Keluar dari Ruang</span></button>
       </div>
 
@@ -1612,6 +1613,12 @@
         $("coopCodeDisplay").textContent = st.code;
         $("coopRoleBadge").textContent = st.mode === "host" ? "Pemilik Ruang" : "Tamu";
         if (document.activeElement !== $("liveNameInput")) $("liveNameInput").value = st.me?.name || "";
+        const canTransfer = st.mode === "host" && (st.peers?.length || 0) >= 2;
+        $("btnTransferHost").hidden = !canTransfer;
+        if (canTransfer) {
+          const nextFriend = st.peers.find((p) => !p.isHost);
+          $("btnTransferHost").textContent = `🔄 Oper Ruang ke ${nextFriend?.name || "Teman"} & Keluar`;
+        }
         $("btnLeaveRoom").querySelector("span").textContent = st.mode === "host" ? "✖ Tutup Ruang" : "✖ Keluar dari Ruang";
         const list = $("coopPeerList");
         list.innerHTML = "";
@@ -1665,6 +1672,20 @@
         setCoopStatus(err.message || "Gagal bergabung.", true);
       } finally {
         $("btnJoinRoom").disabled = false;
+      }
+    });
+
+    $("btnTransferHost").addEventListener("click", async () => {
+      $("btnTransferHost").disabled = true;
+      setCoopStatus("Mengoper ruang ke teman...");
+      try {
+        const res = await socket.transferHost();
+        setCoopStatus(`Ruang berhasil dioper ke ${res.to}!`);
+        setTimeout(() => $("coopDialog").close(), 900);
+      } catch (err) {
+        setCoopStatus(err.message || "Gagal mengoper ruang.", true);
+      } finally {
+        $("btnTransferHost").disabled = false;
       }
     });
 

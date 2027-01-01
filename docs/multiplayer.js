@@ -175,13 +175,14 @@
       return loadPeerJs();
     }
 
-    async function hostRoom(name) {
+    async function hostRoom(name, forcedCode = null, initialChat = null) {
       cleanupPeer();
       myInfo = { slot: 1, name: cleanName(name, "Host"), color: SLOT_COLORS[1] };
+      if (Array.isArray(initialChat)) chatHistory = initialChat.slice(-40);
       emitRoomStatus({ connecting: true, message: "Membuat ruang online..." });
 
       const PeerCtor = await getPeerCtor();
-      const code = randomCode();
+      const code = forcedCode ? cleanCode(forcedCode) : randomCode();
 
       return new Promise((resolve, reject) => {
         const p = new PeerCtor(ROOM_PREFIX + code, {
@@ -209,6 +210,7 @@
           mode = "host";
           roomCode = code;
           refreshHostPeers();
+          if (chatHistory.length > 0) fire("chatHistory", chatHistory);
           fire("petEvent", { type: "notice", text: `Ruang ${code} aktif! Bagikan kode ke teman.` });
           resolve({ code });
         });
@@ -346,6 +348,30 @@
             } else if (msg.t === "chat" && msg.entry) {
               chatHistory = [...chatHistory, msg.entry].slice(-40);
               fire("chatMessage", msg.entry);
+            } else if (msg.t === "promote" && msg.newCode) {
+              // Pemilik ruang sebelumnya mengoper ruang ke kita
+              const myName = myInfo.name;
+              const prevChat = Array.isArray(msg.chat) ? msg.chat : chatHistory;
+              try { if (msg.saveJson) localEngine.importSave(msg.saveJson); } catch {}
+              try { conn.send({ t: "promoted", newCode: msg.newCode }); } catch {}
+              mode = "solo"; // cegah event close lama menimpa sesi baru
+              setTimeout(() => {
+                hostRoom(myName, msg.newCode, prevChat)
+                  .then(() => {
+                    fire("petEvent", { type: "notice", text: `👑 Kamu sekarang Pemilik Ruang (${msg.newCode})!` });
+                  })
+                  .catch(() => leaveRoom("Gagal mengambil alih ruang."));
+              }, 60);
+            } else if (msg.t === "migrate" && msg.newCode) {
+              // Pindah otomatis ke pemilik ruang baru
+              const myName = myInfo.name;
+              mode = "solo";
+              fire("petEvent", { type: "notice", text: `🔄 Ruang dioper ke ${msg.newHostName || "teman"}! Menyambung ulang...` });
+              setTimeout(() => {
+                joinRoom(msg.newCode, myName).catch(() => {
+                  leaveRoom("Gagal menyambung ke pemilik ruang baru.");
+                });
+              }, 350);
             } else if (msg.t === "ev") {
               fire(msg.name, msg.payload);
             }
@@ -378,6 +404,46 @@
       });
     }
 
+    function transferHost() {
+      if (mode !== "host") return Promise.reject(new Error("Bukan pemilik ruang."));
+      const openEntries = Array.from(guests.entries()).filter(([c]) => c.open);
+      if (openEntries.length === 0) return Promise.reject(new Error("Belum ada teman di ruang untuk dioper."));
+
+      const [nextConn, nextGuest] = openEntries[0];
+      const others = openEntries.slice(1).map(([c]) => c);
+      const newCode = randomCode();
+      const saveJson = localEngine.exportSave();
+
+      return new Promise((resolve) => {
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          for (const c of others) {
+            try { c.send({ t: "migrate", newCode, newHostName: nextGuest.name }); } catch {}
+          }
+          setTimeout(() => {
+            leaveRoom(`🔄 Ruang dioper ke ${nextGuest.name}!`);
+            resolve({ to: nextGuest.name, newCode });
+          }, 120);
+        };
+
+        const timer = setTimeout(finish, 1800);
+        nextConn.on("data", (m) => {
+          if (m && m.t === "promoted") {
+            clearTimeout(timer);
+            finish();
+          }
+        });
+        try {
+          nextConn.send({ t: "promote", newCode, saveJson, chat: chatHistory, fromName: myInfo.name });
+        } catch {
+          clearTimeout(timer);
+          finish();
+        }
+      });
+    }
+
     return {
       on(event, fn) {
         if (!listeners.has(event)) listeners.set(event, []);
@@ -397,6 +463,7 @@
       hostRoom,
       joinRoom,
       leaveRoom,
+      transferHost,
       renameMe(rawName) {
         const next = cleanName(rawName, myInfo.name);
         myInfo = { ...myInfo, name: next };
