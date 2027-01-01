@@ -274,6 +274,7 @@
           <button id="fsCatch">🍎 Tangkap</button>
           <button id="fsBubble">🫧 Gelembung</button>
           <button id="fsShop">🛍️ Toko</button>
+          <button id="fsChat" hidden>💬 Chat</button>
           <button id="fsExit">✖ Keluar</button>
         </div>
       </div>
@@ -1209,7 +1210,7 @@
       if (e.target.closest("dialog, select, input")) return;
       toggleFullscreen();
     });
-    [["fsCatch", "btnStartCatch"], ["fsBubble", "btnStartBubble"], ["fsShop", "btnShop"]].forEach(([id, target]) => {
+    [["fsCatch", "btnStartCatch"], ["fsBubble", "btnStartBubble"], ["fsShop", "btnShop"], ["fsChat", "btnChat"]].forEach(([id, target]) => {
       $(id).addEventListener("click", (e) => {
         e.currentTarget.blur();
         $(target).click();
@@ -1592,6 +1593,7 @@
       $("btnCoop").classList.toggle("coop-live", online);
       $("btnCoop").textContent = online ? `👥 ${st.code} (${st.peers.length})` : "👥 Main Bareng";
       $("btnChat").hidden = !online;
+      $("fsChat").hidden = !online;
       if (!online) {
         unreadChats = 0;
         syncChatBtn();
@@ -1705,8 +1707,10 @@
     // ---------- Chat Obrolan Main Bareng ----------
     let unreadChats = 0;
     function syncChatBtn() {
-      $("btnChat").textContent = unreadChats > 0 ? `💬 Chat (${unreadChats})` : "💬 Chat";
+      const label = unreadChats > 0 ? `💬 Chat (${unreadChats})` : "💬 Chat";
+      $("btnChat").textContent = label;
       $("btnChat").classList.toggle("chat-unread", unreadChats > 0);
+      $("fsChat").textContent = label;
     }
     function clearChatFeed() {
       $("chatFeed").innerHTML = '<div class="chat-empty">Belum ada obrolan. Ketuk stiker atau ketik pesan di bawah!</div>';

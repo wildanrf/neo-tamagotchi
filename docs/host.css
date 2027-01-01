@@ -113,8 +113,9 @@ button { cursor: pointer; border: none; font-weight: 700; color: inherit; }
 .room-card:fullscreen { border: none; border-radius: 0; background: #0f172a; position: relative; }
 .room-card:fullscreen .stage, .room-card:fullscreen #roomSvg { width: 100%; height: 100%; }
 .room-card:fullscreen #careBar { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 20px 20px; gap: 14px; }
-.room-card:fullscreen .fs-tools { position: absolute; top: 14px; right: 16px; display: flex; gap: 10px; z-index: 12; }
-.fs-tools > * { background: rgba(15, 23, 42, 0.88); color: #ffffff; border-radius: 16px; padding: 8px 18px; font-size: 1.2rem; font-weight: 700; }
+.room-card:fullscreen .fs-tools { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; z-index: 12; }
+.fs-tools > * { background: rgba(15, 23, 42, 0.88); color: #ffffff; border-radius: 14px; padding: 6px 14px; font-size: 1rem; font-weight: 700; white-space: nowrap; }
+.room-card:fullscreen .touch-mg-bar { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(15, 23, 42, 0.85); border-top: none; z-index: 15; }
 .room-card:fullscreen .toast { top: 84px; font-size: 1.6rem; }
 .room-card:fullscreen .ping-bubble { top: 146px; font-size: 1.6rem; }
 .room-card:fullscreen .daycare-banner { bottom: 130px; font-size: 1.4rem; }
@@ -230,6 +231,60 @@ summary { cursor: pointer; }
 @media (max-width: 700px) {
   .care-btn { grid-template: "icon" auto "label" auto "meter" auto / minmax(0, 1fr); justify-items: center; padding: 8px 6px; }
   .care-meter { width: 100%; }
+}
+@media (max-width: 640px) {
+  body { padding: 8px 8px 18px; font-size: 0.95rem; }
+  .app { gap: 8px; }
+  .topbar { gap: 5px; }
+  .brand { font-size: 1.18rem; }
+  .chip { padding: 3px 9px; font-size: 0.84rem; gap: 4px; }
+  .chip.coin { font-size: 0.92rem; }
+  .tool { padding: 4px 8px; font-size: 0.82rem; border-radius: 10px; }
+
+  .room-card:fullscreen .fs-tools { top: 8px; left: 8px; right: 8px; justify-content: center; gap: 6px; }
+  .room-card:fullscreen .fs-tools > * { padding: 5px 10px; font-size: 0.84rem; border-radius: 12px; }
+  .room-card:fullscreen #careBar { padding: 8px 8px 12px; gap: 6px; }
+  .room-card:fullscreen .toast { top: 76px; font-size: 0.9rem; }
+  .room-card:fullscreen .ping-bubble { top: 112px; font-size: 0.9rem; }
+
+  .room-card { border-radius: 18px; border-width: 2px; }
+  .mg-hud { inset: 6px 6px auto; gap: 4px; align-items: center; }
+  .mg-hud > div { gap: 4px; flex-wrap: nowrap; }
+  .mg-pill { padding: 2px 9px; font-size: 0.8rem; white-space: nowrap; background: rgba(15, 23, 42, 0.74); }
+  .mg-stop-btn { padding: 3px 9px; font-size: 0.78rem; white-space: nowrap; }
+  .mg-countdown strong { font-size: 4rem; }
+  .mg-countdown span { font-size: 0.86rem; padding: 4px 10px; margin: 0 8px; border-radius: 12px; }
+  .mg-result { padding: 8px; }
+  .mg-result-card { padding: 12px 14px; border-radius: 18px; }
+  .mg-result-card h3 { font-size: 1.15rem; }
+  .mg-result-sub { font-size: 0.86rem; margin: 2px 0 8px; }
+  .mg-rewards { gap: 6px; margin-bottom: 10px; }
+  .reward-chip { padding: 3px 10px; font-size: 0.88rem; }
+  .res-actions .btn-main { padding: 6px 14px; font-size: 0.9rem; }
+
+  .toast, .ping-bubble { font-size: 0.84rem; padding: 4px 12px; }
+  .toast { top: 8px; }
+  .ping-bubble { top: 36px; border-width: 2.5px; }
+  .daycare-banner { bottom: 6px; padding: 4px 6px 4px 12px; font-size: 0.8rem; gap: 8px; }
+  .daycare-banner .btn-main { padding: 4px 10px; font-size: 0.82rem; }
+
+  #careBar { padding: 8px 8px 10px; gap: 6px; }
+  .care-btn { min-height: 58px; border-radius: 14px; padding: 6px 4px; border-width: 2px; box-shadow: 0 3px 0 var(--tone); }
+  .care-icon { font-size: 1.45rem; }
+  .care-label { font-size: 0.84rem; }
+  .care-note { font-size: 0.75rem; }
+  .care-meter { height: 8px; }
+
+  .touch-mg-bar { padding: 8px; gap: 6px; }
+  .touch-steer-row { gap: 6px; }
+  .touch-btn { min-height: 50px; font-size: 0.96rem; border-radius: 14px; border-width: 2.5px; }
+  .touch-btn.pump { min-height: 58px; font-size: 1.12rem; }
+
+  .stage-col { gap: 8px; }
+  .play-row { gap: 8px; }
+  .play-card { min-height: 54px; padding: 6px 10px; border-radius: 16px; font-size: 0.94rem; gap: 7px; }
+  .play-card > span:first-child { font-size: 1.55rem; }
+  .play-card small { font-size: 0.78rem; }
 }
 .room-toy { cursor: pointer; }
 .room-toy:hover { filter: brightness(1.06); }
