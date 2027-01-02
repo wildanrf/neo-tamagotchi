@@ -215,7 +215,7 @@ function paintChippy(state, root = document) {
   });
 }
 
-const REACTION_MARKS = { spicy: "🥵", sour: "😖", cold: "🥶", splash: "🫧" };
+const REACTION_MARKS = { spicy: "🥵", sour: "😖", cold: "🥶", splash: "🫧", dizzy: "💫" };
 
 function paintFace({ sleeping, happy, sad, giggle = false, petting = false, reaction = null }, root = document) {
   const scope = root || document;
@@ -224,18 +224,19 @@ function paintFace({ sleeping, happy, sad, giggle = false, petting = false, reac
   const sour = rx === "sour";
   const cold = rx === "cold";
   const splash = rx === "splash";
-  const laughing = !sleeping && !spicy && !sour && !cold && (giggle || petting || splash);
+  const dizzy = rx === "dizzy";
+  const laughing = !sleeping && !spicy && !sour && !cold && !dizzy && (giggle || petting || splash);
 
   setPartOpacity(scope, "eyesSleep", sleeping);
   setPartOpacity(scope, "eyesShock", spicy || cold);
-  setPartOpacity(scope, "eyesGiggle", !sleeping && !spicy && !cold && (giggle || sour || splash));
-  setPartOpacity(scope, "eyesHappy", !sleeping && !spicy && !cold && !sour && !splash && !giggle && happy);
-  setPartOpacity(scope, "eyesOpen", !sleeping && !spicy && !cold && !sour && !splash && !giggle && !happy);
+  setPartOpacity(scope, "eyesGiggle", !sleeping && !spicy && !cold && (giggle || sour || splash || dizzy));
+  setPartOpacity(scope, "eyesHappy", !sleeping && !spicy && !cold && !sour && !splash && !dizzy && !giggle && happy);
+  setPartOpacity(scope, "eyesOpen", !sleeping && !spicy && !cold && !sour && !splash && !dizzy && !giggle && !happy);
 
   setPartOpacity(scope, "mouthOpen", spicy);
-  setPartOpacity(scope, "mouthSour", sour || cold);
+  setPartOpacity(scope, "mouthSour", sour || cold || dizzy);
   setPartOpacity(scope, "mouthLaugh", laughing);
-  setPartOpacity(scope, "mouthPath", !spicy && !sour && !cold && !laughing);
+  setPartOpacity(scope, "mouthPath", !spicy && !sour && !cold && !dizzy && !laughing);
   const mouth = partOf(scope, "mouthPath");
   if (mouth) mouth.setAttribute("d", sad ? "M -8 -14 Q 0 -22 8 -14" : "M -8 -20 Q 0 -12 8 -20");
 

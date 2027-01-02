@@ -209,6 +209,41 @@ summary { cursor: pointer; }
 .host-mode-grid .btn-main { padding: 10px 10px; font-size: 0.98rem; border-radius: 16px; line-height: 1.2; }
 .host-mode-grid .btn-playdate { background: #9333ea; }
 .friend-pet { cursor: pointer; }
+.friend-menu {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  display: none;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 3px solid #0d9488;
+  border-radius: 99px;
+  padding: 6px 10px;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.22);
+  z-index: 17;
+  max-width: calc(100% - 16px);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.friend-menu.show { display: flex; }
+.friend-menu strong { font-size: 0.95rem; padding: 0 4px; color: var(--ink); white-space: nowrap; }
+.friend-menu button { padding: 6px 12px; border-radius: 99px; background: #f1f5f9; border: 2px solid var(--line); font-size: 0.96rem; white-space: nowrap; }
+.friend-menu button:active { background: #fef08a; }
+.friend-menu button[data-fact="close"] { padding: 6px 9px; background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+.party-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.party-grid .btn-main { padding: 10px 10px; font-size: 0.98rem; border-radius: 16px; }
+.party-grid .btn-disco { background: #db2777; }
+.party-grid .btn-race { background: #ea580c; }
+.race-board { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; text-align: left; }
+.race-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; border-radius: 12px; background: #f1f5f9; font-weight: 700; font-size: 0.98rem; }
+.race-row.top { background: #fef08a; }
+.race-badge { font-size: 0.82rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #ffffff; color: #0f172a; }
+.party-shade { transition: opacity 0.3s; }
+.party-shade.on { animation: discoCycle 0.9s linear infinite; opacity: 0.28; }
+@keyframes discoCycle { 0% { fill: #f472b6; } 25% { fill: #facc15; } 50% { fill: #38bdf8; } 75% { fill: #4ade80; } 100% { fill: #f472b6; } }
+@media (prefers-reduced-motion: reduce) { .party-shade.on { animation: none; fill: #facc15; opacity: 0.16; } }
 
 /* Kontrol sentuh mini-game untuk layar HP & tablet */
 .touch-mg-bar { display: none; gap: 10px; padding: 10px 12px 12px; background: #f8fafc; border-top: 2px solid var(--line); }

@@ -248,4 +248,32 @@ test("Main Bareng Online (Peer-to-Peer): host + tamu sinkron, aksi & ping diteru
   pdGuest.sendPlaydatePos(520);
   await wait(100);
   assert.equal(pdHostPets.find((p) => p.slot === 2).x, 520);
+
+  // Mas Abyan melempar Pup Mainan ke Mochi -> Raina menerima event playdateReact 'poop'
+  const pdGuestReacts = [];
+  pdGuest.on("playdateReact", (r) => pdGuestReacts.push(r));
+  pdHost.petFriend(2, "poop");
+  await wait(100);
+  assert.equal(pdGuestReacts.length, 1);
+  assert.equal(pdGuestReacts[0].kind, "poop");
+  assert.equal(pdGuestReacts[0].by.name, "Mas Abyan");
+
+  // Pesta Bareng & Lomba Tangkap Camilan Playdate serentak
+  const pdGuestParties = [];
+  const pdGuestRaces = [];
+  let hostBoard = [];
+  pdGuest.on("pdParty", (p) => pdGuestParties.push(p));
+  pdGuest.on("pdRaceStart", (r) => pdGuestRaces.push(r));
+  pdHost.on("pdRaceBoard", (b) => { hostBoard = b.board; });
+  pdHost.triggerParty();
+  pdHost.startPlaydateRace();
+  await wait(80);
+  assert.equal(pdGuestParties.length, 1);
+  assert.equal(pdGuestRaces.length, 1);
+  pdHost.sendRaceScore({ score: 90, fruits: 6, poops: 0 });
+  pdGuest.sendRaceScore({ score: 65, fruits: 4, poops: 2 });
+  await wait(80);
+  assert.equal(hostBoard.length, 2);
+  assert.equal(hostBoard[0].name, "Mas Abyan");
+  assert.equal(hostBoard[1].poops, 2);
 });

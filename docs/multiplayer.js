@@ -56,6 +56,7 @@
     let hostConn = null;
     const guests = new Map(); // conn -> { slot, name, color }
     const playdateMap = new Map(); // slot -> petPresence
+    const raceScores = new Map(); // slot -> { slot, name, color, score, fruits, poops }
     let peerList = [];
     let chatHistory = [];
     let playdateTheme = null;
@@ -369,18 +370,53 @@
               const guest = guests.get(conn);
               if (!guest) return;
               const target = Number(msg.targetSlot);
+              const kind = ["pet", "spicy", "cold", "poop"].includes(msg.kind) ? msg.kind : "pet";
               if (target === 1) {
-                localEngine.emit("petStroke", {}, guest);
+                if (kind === "pet") localEngine.emit("petStroke", {}, guest);
+                else {
+                  fire("playdateReact", { kind, by: guest });
+                  sendMyPresence({ kind: kind === "poop" ? "dizzy" : kind, byColor: guest.color, dur: 1700 });
+                }
               } else {
                 for (const [c, g] of guests.entries()) {
                   if (g.slot === target && c.open) {
-                    try { c.send({ t: "pdPettedBy", by: guest }); } catch {}
+                    try { c.send({ t: "pdPettedBy", by: guest, kind }); } catch {}
                   }
                 }
               }
             } else if (msg.t === "pdPing" && roomType === "playdate" && msg.payload) {
               fire("coopPing", msg.payload);
               broadcast({ t: "ev", name: "coopPing", payload: msg.payload });
+            } else if (msg.t === "pdParty" && roomType === "playdate") {
+              const guest = guests.get(conn);
+              if (!guest) return;
+              const payload = { by: guest.name, color: guest.color, duration: 5500 };
+              fire("pdParty", payload);
+              broadcast({ t: "pdParty", ...payload });
+            } else if (msg.t === "pdBall" && roomType === "playdate") {
+              const guest = guests.get(conn);
+              if (!guest) return;
+              const payload = { by: guest.name, color: guest.color, vx: Number(msg.vx) || 180, vy: Number(msg.vy) || -380 };
+              fire("pdBall", payload);
+              for (const [c] of guests.entries()) {
+                if (c !== conn && c.open) {
+                  try { c.send({ t: "pdBall", ...payload }); } catch {}
+                }
+              }
+            } else if (msg.t === "pdRaceScore" && roomType === "playdate") {
+              const guest = guests.get(conn);
+              if (!guest) return;
+              raceScores.set(guest.slot, {
+                slot: guest.slot,
+                name: guest.name,
+                color: guest.color,
+                score: Math.max(0, Math.round(Number(msg.score) || 0)),
+                fruits: Math.max(0, Math.round(Number(msg.fruits) || 0)),
+                poops: Math.max(0, Math.round(Number(msg.poops) || 0)),
+              });
+              const board = Array.from(raceScores.values()).sort((a, b) => b.score - a.score);
+              fire("pdRaceBoard", { board });
+              broadcast({ t: "pdRaceBoard", board });
             } else if (msg.t === "chat") {
               const guest = guests.get(conn);
               if (!guest) return;
@@ -517,7 +553,20 @@
             } else if (msg.t === "pdPets" && roomType === "playdate") {
               fire("playdateUpdate", { pets: msg.pets || [], theme: msg.theme || "sunny" });
             } else if (msg.t === "pdPettedBy" && roomType === "playdate" && msg.by) {
-              localEngine.emit("petStroke", {}, msg.by);
+              const kind = ["pet", "spicy", "cold", "poop"].includes(msg.kind) ? msg.kind : "pet";
+              if (kind === "pet") localEngine.emit("petStroke", {}, msg.by);
+              else {
+                fire("playdateReact", { kind, by: msg.by });
+                sendMyPresence({ kind: kind === "poop" ? "dizzy" : kind, byColor: msg.by.color, dur: 1700 });
+              }
+            } else if (msg.t === "pdParty" && roomType === "playdate") {
+              fire("pdParty", { by: msg.by, color: msg.color, duration: msg.duration || 5500 });
+            } else if (msg.t === "pdBall" && roomType === "playdate") {
+              fire("pdBall", { by: msg.by, color: msg.color, vx: msg.vx, vy: msg.vy });
+            } else if (msg.t === "pdRaceStart" && roomType === "playdate") {
+              fire("pdRaceStart", { seed: msg.seed, duration: msg.duration || 20, startsAt: msg.startsAt });
+            } else if (msg.t === "pdRaceBoard" && roomType === "playdate") {
+              fire("pdRaceBoard", { board: msg.board || [] });
             } else if (msg.t === "chat" && msg.entry) {
               chatHistory = [...chatHistory, msg.entry].slice(-40);
               fire("chatMessage", msg.entry);
@@ -654,18 +703,19 @@
       joinRoom,
       leaveRoom,
       transferHost,
-      petFriend(targetSlot) {
+      petFriend(targetSlot, kind = "pet") {
         if (roomType !== "playdate" || mode === "solo") return;
         const t = Number(targetSlot);
         if (!t || t === myInfo.slot) return;
+        const safeKind = ["pet", "spicy", "cold", "poop"].includes(kind) ? kind : "pet";
         if (mode === "host") {
           for (const [c, g] of guests.entries()) {
             if (g.slot === t && c.open) {
-              try { c.send({ t: "pdPettedBy", by: myInfo }); } catch {}
+              try { c.send({ t: "pdPettedBy", by: myInfo, kind: safeKind }); } catch {}
             }
           }
         } else if (hostConn && hostConn.open) {
-          try { hostConn.send({ t: "pdPetFriend", targetSlot: t }); } catch {}
+          try { hostConn.send({ t: "pdPetFriend", targetSlot: t, kind: safeKind }); } catch {}
         }
       },
       sendPlaydatePos(x) {
@@ -677,6 +727,54 @@
           if (cur) { cur.x = clamped; broadcastPlaydate(); }
         } else if (hostConn && hostConn.open) {
           try { hostConn.send({ t: "pdMove", x: clamped }); } catch {}
+        }
+      },
+      triggerParty() {
+        if (roomType !== "playdate" || mode === "solo") return false;
+        const payload = { by: myInfo.name, color: myInfo.color, duration: 5500 };
+        if (mode === "host") {
+          fire("pdParty", payload);
+          broadcast({ t: "pdParty", ...payload });
+        } else if (hostConn && hostConn.open) {
+          try { hostConn.send({ t: "pdParty" }); } catch {}
+        }
+        return true;
+      },
+      sendPlaydateBall(vx, vy) {
+        if (roomType !== "playdate" || mode === "solo") return;
+        const payload = { by: myInfo.name, color: myInfo.color, vx: Math.round(vx), vy: Math.round(vy) };
+        if (mode === "host") {
+          broadcast({ t: "pdBall", ...payload });
+        } else if (hostConn && hostConn.open) {
+          try { hostConn.send({ t: "pdBall", vx: payload.vx, vy: payload.vy }); } catch {}
+        }
+      },
+      startPlaydateRace() {
+        if (roomType !== "playdate" || mode !== "host") return false;
+        raceScores.clear();
+        const seed = Math.floor(Math.random() * 1e9) + 1;
+        const payload = { seed, duration: 20, startsAt: Date.now() + 3000 };
+        fire("pdRaceStart", payload);
+        broadcast({ t: "pdRaceStart", ...payload });
+        return true;
+      },
+      sendRaceScore({ score = 0, fruits = 0, poops = 0 } = {}) {
+        if (roomType !== "playdate" || mode === "solo") return;
+        const entry = {
+          slot: myInfo.slot,
+          name: myInfo.name,
+          color: myInfo.color,
+          score: Math.max(0, Math.round(Number(score) || 0)),
+          fruits: Math.max(0, Math.round(Number(fruits) || 0)),
+          poops: Math.max(0, Math.round(Number(poops) || 0)),
+        };
+        if (mode === "host") {
+          raceScores.set(1, entry);
+          const board = Array.from(raceScores.values()).sort((a, b) => b.score - a.score);
+          fire("pdRaceBoard", { board });
+          broadcast({ t: "pdRaceBoard", board });
+        } else if (hostConn && hostConn.open) {
+          try { hostConn.send({ t: "pdRaceScore", score: entry.score, fruits: entry.fruits, poops: entry.poops }); } catch {}
         }
       },
       renameMe(rawName) {

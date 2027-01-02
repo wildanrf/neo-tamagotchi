@@ -1,5 +1,5 @@
 // Service Worker untuk mode offline PWA Neo Tamagotchi
-const CACHE_NAME = "neo-tamagotchi-pwa-v11";
+const CACHE_NAME = "neo-tamagotchi-pwa-v14";
 const ASSETS = [
   "./",
   "./index.html",
