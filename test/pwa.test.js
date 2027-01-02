@@ -69,12 +69,49 @@ test("PWA mandiri: menetas, elus giggle, camilan lucu, ganti warna, sandbox, dan
   assert.equal(state2.name, "Rexy");
   assert.equal(state2.sandboxMode, true);
 
-  // Pastikan file manifest & ikon PWA valid
+  // Pastikan file manifest, walk.js & ikon PWA valid
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "../docs/manifest.json"), "utf8"));
   assert.equal(manifest.display, "standalone");
   assert.ok(fs.existsSync(path.join(__dirname, "../docs/sw.js")));
+  assert.ok(fs.existsSync(path.join(__dirname, "../docs/walk.js")));
   assert.ok(fs.existsSync(path.join(__dirname, "../docs/icon-192.png")));
   assert.ok(fs.existsSync(path.join(__dirname, "../docs/icon-512.png")));
+});
+
+test("walkReward menambah koin dan stat, membatasi nilai maks, serta menolak saat telur/tidur/dititipkan", async (t) => {
+  const sock = createLocalSocket({ storage: memStorage() });
+  t.after(() => sock.destroy());
+  let state = null;
+  sock.on("petState", (s) => { state = s; });
+  sock.emit("registerHost");
+
+  const startCoins = state.coins;
+  // Masih telur -> ditolak
+  sock.emit("walkReward", { coins: 10, hunger: 5 });
+  assert.equal(state.coins, startCoins);
+
+  // Tetaskan telur
+  for (let i = 0; i < 8; i++) { sock.emit("petAction", { action: "feed" }); await wait(190); }
+  assert.equal(state.stage, "baby");
+  const coinsAfterHatch = state.coins;
+
+  // Dibatasi maks 15 koin per panggilan
+  sock.emit("walkReward", { coins: 999, hunger: 3, happiness: 3 });
+  assert.equal(state.coins, coinsAfterHatch + 15);
+
+  // Saat tidur -> ditolak
+  sock.emit("petAction", { action: "sleep" });
+  await wait(200);
+  sock.emit("walkReward", { coins: 5 });
+  assert.equal(state.coins, coinsAfterHatch + 15);
+
+  // Bangun lalu titipkan -> ditolak
+  sock.emit("petAction", { action: "sleep" });
+  await wait(200);
+  sock.emit("setDaycare", { active: true });
+  await wait(200);
+  sock.emit("walkReward", { coins: 5 });
+  assert.equal(state.coins, coinsAfterHatch + 15);
 });
 
 test("Main Bareng Online (Peer-to-Peer): host + tamu sinkron, aksi & ping diteruskan, pengaturan tamu diblokir", async (t) => {

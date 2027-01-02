@@ -37,6 +37,15 @@ const TRACKS = {
       "A5 C6 F6 C6 A5 C6 F6 A6", "B5 D6 G6 D6 B5 D6 G6 B6",
     ],
   },
+  // Musik santai untuk mode Jalan-Jalan ke Taman (nada natural C mayor agar kompatibel dengan toMidi)
+  walk: {
+    bpm: 116, lead: "flute", drums: "soft", gain: 0.85,
+    chords: "C G Am F C G F C",
+    melody: [
+      "E5 . G5 . C6 . D6 E6", "D6 . . B5 G5 . . -", "C6 . B5 A5 E5 . A5 .", "F5 . A5 . C6 . B5 A5",
+      "G5 . C6 . E6 . D6 C6", "D6 . B5 G5 B5 . D6 .", "F5 . A5 . C6 . A5 G5", "C6 . . . - - - -",
+    ],
+  },
 };
 
 // Tiap tema kamar memberi warna sendiri pada musik siang

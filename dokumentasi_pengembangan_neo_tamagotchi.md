@@ -25,6 +25,7 @@ neo-tamagotchi/
 ├── docs/                      # Versi PWA mandiri untuk GitHub Pages (tanpa server Node.js)
 │   ├── index.html, host.css   # Antarmuka responsif HP/tablet/laptop + kontrol sentuh & sensor
 │   ├── local-engine.js        # Mesin simulasi mandiri di browser (localStorage + export/import)
+│   ├── walk.js                # Mode eksplorasi 🌳 Jalan-Jalan ke Taman (3 zona side-scrolling)
 │   ├── manifest.json, sw.js   # Konfigurasi PWA installable & mode offline
 │   └── icon-192.png, 512.png  # Ikon aplikasi untuk Home Screen HP
 └── public/
@@ -136,6 +137,7 @@ Dirancang agar umpan balik sebab-akibat lebih kaya, lucu, dan nyaman untuk ekspl
 Memungkinkan game di-install sebagai aplikasi (PWA) di HP, tablet, maupun laptop dan dimainkan **offline** maupun **online bareng teman jarak jauh** tanpa server sendiri.
 * Seluruh simulasi, mini-game (dengan *real delta time*), toko, misi harian solo (*Beri makan 2x*, *Elus sampai tertawa*, *Main 1 mini-game*), dan opsi ramah sensorik berjalan di `docs/local-engine.js` dengan penyimpanan `localStorage`.
 * **5 Pilihan Jenis Hewan (`species`) & Fondasi Multi-Pet SVG (`docs/chippy.js`):** Pemain baru (atau lewat `⚙️ Pengaturan → 🐾 Ganti Hewan`) dapat memilih 1 dari 5 jenis hewan: **🐰 Kelinci**, **🐱 Kucing**, **🐶 Anjing**, **🐻 Beruang**, atau **🦕 Dino** — seluruhnya mendukung 6 warna badan, semua aksesori, tangan mengusap, dan reaksi lucu. Rendering SVG kini berbasis `data-part` (tanpa bentrok ID) sebagai fondasi Mode Playdate multi-hewan.
+* **🌳 Jalan-Jalan ke Taman (`docs/walk.js`):** Mode eksplorasi santai *side-scrolling* 3 zona (**Halaman Rumah**, **Taman Bermain**, **Tepi Kolam**) tanpa batas waktu dan tanpa kalah. Pemain dapat berjalan (ketuk tanah, tombol sentuh `◀`/`▶`, panah `←`/`→`, atau miringkan HP) dan melompat (`⬆️ LOMPAT` / `Spasi`) untuk mengumpulkan **🪙 Koin**, **🍎 Apel**, **🍓 Stroberi**, dan **⭐ Bintang**; berinteraksi dengan **kotak surat**, **pohon apel** (menjatuhkan buah & koin), **trampolin** (lompatan tinggi), dan **3 semak kejutan** yang memicu bonus bintang, kupu-kupu (*giggle*), camilan pedas/dingin (`🥵`/`🥶`), atau prank pup mainan (`💩` + *splat* tanpa penalti). Dilengkapi musik latar santai (`walk` di `docs/audio.js`).
 * Dilengkapi `manifest.json`, `sw.js`, ikon `192px` & `512px`, kontrol sentuh mini-game di layar (termasuk di mode Layar Penuh HP), sensor gerak HTTPS otomatis, tombol `📲 Pasang`, serta tombol **Simpan / Muat File Progres (JSON)** di `⚙️ Pengaturan`.
 * **Main Bareng Online (`docs/multiplayer.js`):** Menggunakan koneksi langsung WebRTC (*PeerJS*) lewat tombol **`👥 Main Bareng`** (maks. 4 pemain: Biru, Oranye, Ungu, Hijau) dengan **2 pilihan mode** saat membuat ruang:
   1. **🤝 Rawat Bareng (1 Hewan Bersama):** Semua pemain merawat 1 peliharaan milik pemilik ruang secara kolaboratif, lengkap dengan *Chat*, *Ping*, ganti nama di dalam ruang, mini-game bersama (dengan prioritas tombol sentuh anti-lag), dan **Oper Ruang ke Teman**.

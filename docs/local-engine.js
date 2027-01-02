@@ -991,6 +991,18 @@
         savePet();
         emitState();
       },
+      walkReward({ coins = 0, hunger = 0, happiness = 0 } = {}) {
+        if (pet.stage === "egg" || pet.isSleeping || pet.daycare.active) return;
+        const addCoins = Math.max(0, Math.min(15, Math.round(Number(coins) || 0)));
+        const addHunger = Math.max(0, Math.min(10, Number(hunger) || 0));
+        const addHappy = Math.max(0, Math.min(10, Number(happiness) || 0));
+        if (addCoins > 0) pet.coins = (pet.coins || 0) + addCoins;
+        if (addHunger > 0) pet.stats.hunger = clamp(pet.stats.hunger + addHunger);
+        if (addHappy > 0) pet.stats.happiness = clamp(pet.stats.happiness + addHappy);
+        stateDirty = true;
+        savePet();
+        emitState();
+      },
       resetMissions() {
         pet.solo.missions = createSoloMissions();
         pushLog("Misi hari ini diulang!");

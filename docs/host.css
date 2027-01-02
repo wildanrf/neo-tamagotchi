@@ -94,19 +94,34 @@ button { cursor: pointer; border: none; font-weight: 700; color: inherit; }
 .res-actions .close { background: #334155; }
 
 /* Pilihan permainan */
-.play-row { display: grid; container-type: inline-size; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 12px; }
+.play-row { display: grid; container-type: inline-size; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 @container (max-width: 760px) {
   .play-row .play-card { padding: 8px 10px; gap: 7px; font-size: 1.02rem; }
   .play-row .play-card > span:first-child { font-size: 1.7rem; }
 }
-.play-card { display: flex; align-items: center; gap: 10px; text-align: left; min-height: 72px; padding: 8px 14px; border-radius: 20px; color: #ffffff; line-height: 1.15; font-size: 1.15rem; }
-.play-card > span:first-child { font-size: 2.2rem; line-height: 1; }
-.play-card small { display: block; font-size: 0.95rem; font-weight: 500; }
+.play-card { display: flex; align-items: center; gap: 10px; text-align: left; min-height: 72px; padding: 8px 12px; border-radius: 20px; color: #ffffff; line-height: 1.15; font-size: 1.08rem; }
+.play-card > span:first-child { font-size: 2rem; line-height: 1; }
+.play-card small { display: block; font-size: 0.88rem; font-weight: 500; }
 .play-card.catch { background: #c2410c; box-shadow: 0 4px 0 #7c2d12; }
 .play-card.bubble { background: #0369a1; box-shadow: 0 4px 0 #0c4a6e; }
+.play-card.walk { background: #15803d; box-shadow: 0 4px 0 #14532d; }
 .play-card.shop { background: #a21caf; box-shadow: 0 4px 0 #701a75; }
 .play-card.home { background: #0f766e; box-shadow: 0 4px 0 #134e4a; }
 .play-card:active { transform: translateY(4px); box-shadow: none; }
+
+/* Mode Jalan-Jalan ke Taman */
+.walk-layer { display: none; position: relative; width: 100%; }
+.walk-layer.show { display: block; }
+.walk-svg { display: block; width: 100%; height: auto; user-select: none; cursor: pointer; touch-action: manipulation; }
+.walk-hud { position: absolute; inset: 10px 10px auto; display: flex; justify-content: space-between; align-items: center; gap: 8px; z-index: 14; pointer-events: none; }
+.walk-hud-left { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.walk-zone { background: rgba(21, 128, 61, 0.9); }
+.walk-home-btn { pointer-events: auto; background: #0f766e; color: #ffffff; padding: 7px 16px; border-radius: 99px; font-size: 1.05rem; box-shadow: 0 3px 0 #134e4a; }
+.walk-home-btn:active { transform: translateY(3px); box-shadow: none; }
+.room-card.walking #roomSvg, .room-card.walking #careBar, .room-card.walking .fs-tools { display: none; }
+.touch-btn.jump { background: #15803d; border-color: #14532d; color: #ffffff; box-shadow: 0 4px 0 #14532d; }
+.touch-btn.jump:active { background: #16a34a; transform: translateY(3px); box-shadow: none; }
+.room-card:fullscreen .walk-layer, .room-card:fullscreen .walk-svg { width: 100%; height: 100%; }
 
 /* Layar penuh */
 .fs-tools { display: none; }
@@ -270,6 +285,7 @@ summary { cursor: pointer; }
 @media (max-width: 960px) {
   .app { grid-template-columns: minmax(0, 1fr); }
   .play-row, .grownups-grid { grid-template-columns: 1fr 1fr; }
+  .play-card.walk { grid-column: 1 / -1; justify-content: center; }
 }
 @media (max-width: 700px) {
   .care-btn { grid-template: "icon" auto "label" auto "meter" auto / minmax(0, 1fr); justify-items: center; padding: 8px 6px; }

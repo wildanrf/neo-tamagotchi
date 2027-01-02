@@ -284,10 +284,18 @@
         <div class="touch-mg-bar" id="touchBubbleBar">
           <button type="button" class="touch-btn pump" id="tPump">🫧 KETUK CEPAT!</button>
         </div>
+        <div class="touch-mg-bar" id="touchWalkBar">
+          <div class="touch-steer-row">
+            <button type="button" class="touch-btn steer" id="wLeft">◀ KIRI</button>
+            <button type="button" class="touch-btn jump" id="wJump">⬆️ LOMPAT</button>
+            <button type="button" class="touch-btn steer" id="wRight">KANAN ▶</button>
+          </div>
+        </div>
         <div class="fs-tools">
           <span id="fsCoins"></span>
           <button id="fsCatch">🍎 Tangkap</button>
           <button id="fsBubble">🫧 Gelembung</button>
+          <button id="fsWalk">🌳 Jalan</button>
           <button id="fsShop">🛍️ Toko</button>
           <button id="fsChat" hidden>💬 Chat</button>
           <button id="fsExit">✖ Keluar</button>
@@ -297,6 +305,7 @@
       <div class="play-row">
         <button class="play-card catch" id="btnStartCatch"><span>🍎</span><span>Tangkap Camilan<small id="recCatch"></small></span></button>
         <button class="play-card bubble" id="btnStartBubble"><span>🫧</span><span>Gelembung Raksasa<small id="recBubble"></small></span></button>
+        <button class="play-card walk" id="btnWalk"><span>🌳</span><span>Jalan-Jalan<small>Cari koin di taman</small></span></button>
         <button class="play-card shop" id="btnShop"><span>🛍️</span><span>Toko</span></button>
         <button class="play-card home" id="btnDaycare"><span>🏠</span><span id="daycareLabel">Titipkan</span></button>
       </div>
@@ -491,6 +500,7 @@
   <script src="./multiplayer.js"></script>
   <script src="./shop.js"></script>
   <script src="./chippy.js"></script>
+  <script src="./walk.js"></script>
   <script src="./audio.js"></script>
   <script>
     const socket = createMultiplayerSocket(createLocalSocket());
@@ -615,11 +625,14 @@
       $("btnSound").textContent = soundOn ? "🔊 Efek" : "🔇 Efek mati";
     }
 
-    // Memilih lagu sesuai keadaan: mini-game, tidur, dititipkan, atau siang (mengikuti tema kamar)
+    // Memilih lagu sesuai keadaan: jalan-jalan, mini-game, tidur, dititipkan, atau siang (mengikuti tema kamar)
     function updateMusic() {
       if (!audio || !pet) return;
       if (!musicOn || document.hidden || mgState.countdown > 0) return audio.stop();
-      if (mgState.active) {
+      if (typeof walkMode !== "undefined" && walkMode.isActive()) {
+        audio.play("walk");
+        audio.setBrightness(0.95);
+      } else if (mgState.active) {
         audio.play(mgState.type);
         audio.setBrightness(mgState.type === "bubble" ? 0.45 + (mgState.progress / 100) * 0.55 : 1);
       } else {
@@ -809,6 +822,7 @@
       careBar.update(state);
       renderNeed(state);
       paintChippy(state, $("petBodyAnim"));
+      if (typeof walkMode !== "undefined") walkMode.updatePet(state);
       // Bayangan, lingkaran Dash, dan balon kebutuhan mengikuti badan dewasa yang lebih besar
       const grown = state.stage === "adult";
       $("petShadow").setAttribute("rx", grown ? 58 : 46);
@@ -1304,6 +1318,67 @@
       shop.open();
     });
 
+    // ---------- Mode Jalan-Jalan ke Taman ----------
+    const walkMode = createWalkMode({
+      stageEl: document.querySelector(".stage"),
+      walkBarEl: $("touchWalkBar"),
+      onReward: (r) => socket.emit("walkReward", r),
+      onExit: (coins) => {
+        showToast(coins > 0 ? `🏠 Pulang dari taman! Membawa +${coins} Koin!` : "🏠 Sudah pulang ke kamar!");
+      },
+      onToast: showToast,
+      onEffect: effect,
+      onBeep: beep,
+      onMusicChange: updateMusic,
+    });
+
+    $("btnWalk").addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      ensureAudio();
+      if (!pet) return;
+      const info = socket.getRoomInfo();
+      if (info.mode === "guest" && info.roomType === "coop") {
+        return showToast("Di mode Rawat Bareng, jalan-jalan hanya untuk mode solo atau Playdate.");
+      }
+      if (mgState.active || pdRace.active) return showToast("Selesaikan mini-game dulu, ya!");
+      if (pet.daycare?.active) return showToast(`${pet.name} sedang di Penitipan. Tekan Jemput dulu.`);
+      if (pet.stage === "egg") return showToast("Tetaskan telur dulu sebelum jalan-jalan!");
+      if (pet.isSleeping) return showToast(`${pet.name} sedang tidur! Tekan Bangun dulu.`);
+      walkMode.start(pet);
+    });
+
+    const heldWalk = [];
+    let lastWalkDir = 0;
+    function syncWalkDir() {
+      const dir = heldWalk.length ? heldWalk[heldWalk.length - 1] : 0;
+      $("wLeft").classList.toggle("held", dir === -1);
+      $("wRight").classList.toggle("held", dir === 1);
+      if (dir === lastWalkDir) return;
+      lastWalkDir = dir;
+      walkMode.setKey(dir);
+    }
+    function bindWalkSteer(btn, dir) {
+      const drop = () => { const i = heldWalk.indexOf(dir); if (i >= 0) heldWalk.splice(i, 1); };
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        btn.setPointerCapture?.(e.pointerId);
+        ensureAudio();
+        drop();
+        heldWalk.push(dir);
+        syncWalkDir();
+      });
+      ["pointerup", "pointercancel"].forEach((t) => btn.addEventListener(t, () => { drop(); syncWalkDir(); }));
+      btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    }
+    bindWalkSteer($("wLeft"), -1);
+    bindWalkSteer($("wRight"), 1);
+    $("wJump").addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      ensureAudio();
+      if (navigator.vibrate) navigator.vibrate(14);
+      walkMode.jump();
+    });
+
     // ---------- Layar Penuh ----------
     async function toggleFullscreen() {
       try {
@@ -1330,7 +1405,7 @@
       if (e.target.closest("dialog, select, input")) return;
       toggleFullscreen();
     });
-    [["fsCatch", "btnStartCatch"], ["fsBubble", "btnStartBubble"], ["fsShop", "btnShop"], ["fsChat", "btnChat"]].forEach(([id, target]) => {
+    [["fsCatch", "btnStartCatch"], ["fsBubble", "btnStartBubble"], ["fsWalk", "btnWalk"], ["fsShop", "btnShop"], ["fsChat", "btnChat"]].forEach(([id, target]) => {
       $(id).addEventListener("click", (e) => {
         e.currentTarget.blur();
         $(target).click();
@@ -1519,22 +1594,32 @@
       if (e.target.closest("dialog, input, textarea, select")) return;
       if (e.code === "ArrowLeft" || e.code === "KeyA") {
         keyL = true;
-        if (mgState.active) syncHostDir();
+        if (walkMode.isActive()) walkMode.setKey((keyR ? 1 : 0) - (keyL ? 1 : 0));
+        else if (mgState.active) syncHostDir();
       } else if (e.code === "ArrowRight" || e.code === "KeyD") {
         keyR = true;
-        if (mgState.active) syncHostDir();
-      } else if (e.code === "Space" && (mgState.active || pdRace.active)) {
+        if (walkMode.isActive()) walkMode.setKey((keyR ? 1 : 0) - (keyL ? 1 : 0));
+        else if (mgState.active) syncHostDir();
+      } else if (e.code === "Space" && (mgState.active || pdRace.active || walkMode.isActive())) {
         e.preventDefault();
         if (e.repeat) return;
         ensureAudio();
-        if (pdRace.active) pdRaceDash();
+        if (walkMode.isActive()) walkMode.jump();
+        else if (pdRace.active) pdRaceDash();
         else if (mgState.type === "catch") socket.emit("mgDash");
         else if (mgState.type === "bubble") socket.emit("mgPump", { intensity: 1.0 });
       }
     });
     window.addEventListener("keyup", (e) => {
-      if (e.code === "ArrowLeft" || e.code === "KeyA") { keyL = false; if (mgState.active) syncHostDir(); }
-      else if (e.code === "ArrowRight" || e.code === "KeyD") { keyR = false; if (mgState.active) syncHostDir(); }
+      if (e.code === "ArrowLeft" || e.code === "KeyA") {
+        keyL = false;
+        if (walkMode.isActive()) walkMode.setKey((keyR ? 1 : 0) - (keyL ? 1 : 0));
+        else if (mgState.active) syncHostDir();
+      } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+        keyR = false;
+        if (walkMode.isActive()) walkMode.setKey((keyR ? 1 : 0) - (keyL ? 1 : 0));
+        else if (mgState.active) syncHostDir();
+      }
     });
 
     // Benda-benda interaktif di kamar (bebek karet, lampu, jendela, tanaman, rak)
@@ -1703,6 +1788,7 @@
       if (Math.abs(tx - lastSentTilt) < 0.08 && !(tx === 0 && lastSentTilt !== 0)) return;
       lastTiltEmitMs = now;
       lastSentTilt = tx;
+      if (walkMode.isActive()) walkMode.setTilt(tx);
       socket.emit("motionTilt", { tx });
     }
 
