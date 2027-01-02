@@ -59,6 +59,10 @@
     let peerList = [];
     let chatHistory = [];
     let playdateTheme = null;
+    let myPlaydateX = null;
+    let heartbeatTimer = null;
+    let reconnectTimer = null;
+    let intentionallyClosed = false;
 
     function fire(event, payload) {
       const fns = listeners.get(event);
@@ -102,6 +106,7 @@
         isSleeping: s.isSleeping,
         isSick: s.isSick,
         daycare: Boolean(s.daycare?.active),
+        x: myPlaydateX,
         stats: { hunger: s.stats.hunger, happiness: s.stats.happiness },
         shop: { color: s.shop?.color || "mint", equipped: s.shop?.equipped || {}, theme: s.shop?.theme || "sunny" },
         rx: rx || null,
@@ -204,7 +209,21 @@
       if (mode !== "guest" || roomType === "playdate") fire("shopCatalog", cat);
     });
 
+    function startHeartbeat() {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = setInterval(() => {
+        if (mode === "host") broadcast({ t: "hb" }, { droppable: true });
+        else if (mode === "guest" && hostConn && hostConn.open) {
+          try { hostConn.send({ t: "hb" }); } catch {}
+        }
+      }, 8000);
+    }
+
     function cleanupPeer() {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
       if (hostConn) {
         try { hostConn.close(); } catch {}
         hostConn = null;
@@ -221,6 +240,8 @@
 
     function leaveRoom(reasonText = "") {
       const wasOnline = mode !== "solo";
+      if (mode === "host") broadcast({ t: "roomClosed" });
+      intentionallyClosed = true;
       cleanupPeer();
       mode = "solo";
       roomType = "coop";
@@ -229,6 +250,7 @@
       chatHistory = [];
       playdateMap.clear();
       playdateTheme = null;
+      myPlaydateX = null;
       myInfo = { ...myInfo, slot: 1, color: SLOT_COLORS[1] };
       fire("playdateUpdate", { pets: [], theme: null });
       emitRoomStatus({ message: reasonText });
@@ -280,14 +302,22 @@
           if (settled) return;
           settled = true;
           clearTimeout(timer);
+          intentionallyClosed = false;
           mode = "host";
           roomCode = code;
           refreshHostPeers();
+          startHeartbeat();
           if (roomType === "playdate") sendMyPresence();
           if (chatHistory.length > 0) fire("chatHistory", chatHistory);
           const label = roomType === "playdate" ? "Playdate" : "Rawat Bareng";
           fire("petEvent", { type: "notice", text: `Ruang ${label} ${code} aktif! Bagikan kode ke teman.` });
           resolve({ code, roomType });
+        });
+
+        p.on("disconnected", () => {
+          if (peer === p && !p.destroyed && !intentionallyClosed) {
+            try { p.reconnect(); } catch {}
+          }
         });
 
         p.on("connection", (conn) => {
@@ -325,6 +355,16 @@
               if (!guest) return;
               playdateMap.set(guest.slot, { ...msg.presence, slot: guest.slot, ownerName: guest.name, ownerColor: guest.color });
               broadcastPlaydate();
+            } else if (msg.t === "pdMove" && roomType === "playdate") {
+              const guest = guests.get(conn);
+              if (!guest) return;
+              const cur = playdateMap.get(guest.slot);
+              if (cur) {
+                cur.x = Number(msg.x);
+                broadcastPlaydate();
+              }
+            } else if (msg.t === "hb") {
+              // keepalive heartbeat
             } else if (msg.t === "pdPetFriend" && roomType === "playdate") {
               const guest = guests.get(conn);
               if (!guest) return;
@@ -443,6 +483,7 @@
             if (msg.t === "welcome") {
               settled = true;
               clearTimeout(timer);
+              intentionallyClosed = false;
               mode = "guest";
               roomType = msg.roomType === "playdate" ? "playdate" : "coop";
               roomCode = msg.code || code;
@@ -451,6 +492,7 @@
               chatHistory = Array.isArray(msg.chat) ? msg.chat.slice(-40) : [];
               emitRoomStatus({ message: `Tersambung ke ruang ${roomCode}!` });
               fire("chatHistory", chatHistory);
+              startHeartbeat();
               if (roomType === "playdate") {
                 sendMyPresence();
                 if (Array.isArray(msg.pdPets)) fire("playdateUpdate", { pets: msg.pdPets, theme: msg.pdTheme || "sunny" });
@@ -464,6 +506,11 @@
                 fire("petEvent", { type: "notice", text: `Berhasil bergabung ke ruang ${roomCode}!` });
               }
               resolve({ code: roomCode, me: myInfo, roomType });
+            } else if (msg.t === "roomClosed") {
+              intentionallyClosed = true;
+              leaveRoom("Pemilik ruang menutup permainan bersama. Kembali ke peliharaanmu.");
+            } else if (msg.t === "hb") {
+              // keepalive heartbeat
             } else if (msg.t === "peers") {
               peerList = msg.peers || [];
               emitRoomStatus();
@@ -504,7 +551,18 @@
           });
 
           conn.on("close", () => {
-            if (mode === "guest") leaveRoom("Pemilik ruang menutup permainan bersama. Kembali ke Chippy milikmu.");
+            if (mode !== "guest" || intentionallyClosed) return;
+            // Coba sambung ulang otomatis jika putus sesaat karena sinyal HP
+            const retryCode = roomCode;
+            const retryName = myInfo.name;
+            fire("petEvent", { type: "notice", text: "Koneksi sempat putus, menyambung ulang..." });
+            clearTimeout(reconnectTimer);
+            reconnectTimer = setTimeout(() => {
+              if (intentionallyClosed || !retryCode) return;
+              joinRoom(retryCode, retryName).catch(() => {
+                leaveRoom("Koneksi ke ruang terputus. Kembali ke peliharaanmu.");
+              });
+            }, 1400);
           });
           conn.on("error", () => {
             if (!settled) {
@@ -514,6 +572,12 @@
               reject(new Error("Gagal terhubung ke ruang."));
             }
           });
+        });
+
+        p.on("disconnected", () => {
+          if (peer === p && !p.destroyed && !intentionallyClosed) {
+            try { p.reconnect(); } catch {}
+          }
         });
 
         p.on("error", (err) => {
@@ -602,6 +666,17 @@
           }
         } else if (hostConn && hostConn.open) {
           try { hostConn.send({ t: "pdPetFriend", targetSlot: t }); } catch {}
+        }
+      },
+      sendPlaydatePos(x) {
+        const clamped = Math.max(130, Math.min(630, Math.round(Number(x) || 380)));
+        myPlaydateX = clamped;
+        if (roomType !== "playdate" || mode === "solo") return;
+        if (mode === "host") {
+          const cur = playdateMap.get(1);
+          if (cur) { cur.x = clamped; broadcastPlaydate(); }
+        } else if (hostConn && hostConn.open) {
+          try { hostConn.send({ t: "pdMove", x: clamped }); } catch {}
         }
       },
       renameMe(rawName) {

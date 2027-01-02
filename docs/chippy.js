@@ -189,7 +189,7 @@ function paintChippy(state, root = document) {
   if (needRecolor || cache.color !== colorId) {
     cache.color = colorId;
     applyBodyColor(scope, colorId);
-    if (scope === document) {
+    if (scope === document || scope.id === "petBodyAnim") {
       const peek = document.getElementById("housePeek");
       if (peek) applyBodyColor(peek, colorId);
     }

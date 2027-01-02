@@ -243,4 +243,9 @@ test("Main Bareng Online (Peer-to-Peer): host + tamu sinkron, aksi & ping diteru
   pdHost.petFriend(2);
   await wait(100);
   assert.ok(pdGuestEvents.some((e) => e.type === "petted" && e.byName === "Mas Abyan"));
+
+  // Raina berjalan ke x=520 di Playdate -> posisi tersinkron ke layar Mas Abyan
+  pdGuest.sendPlaydatePos(520);
+  await wait(100);
+  assert.equal(pdHostPets.find((p) => p.slot === 2).x, 520);
 });

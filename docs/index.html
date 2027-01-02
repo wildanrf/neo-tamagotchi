@@ -759,7 +759,7 @@
       $("fsCoins").textContent = `🪙 ${state.coins}`;
       careBar.update(state);
       renderNeed(state);
-      paintChippy(state);
+      paintChippy(state, $("petBodyAnim"));
       // Bayangan, lingkaran Dash, dan balon kebutuhan mengikuti badan dewasa yang lebih besar
       const grown = state.stage === "adult";
       $("petShadow").setAttribute("rx", grown ? 58 : 46);
@@ -861,21 +861,26 @@
     // ---------- Main Animation Loop ----------
     let lastTs = performance.now();
     let zzzTimer = 0;
+    let lastPdPosSentAt = 0;
+    let lastPdPosSentX = 380;
 
     function animate(now) {
       const dt = Math.min(0.05, (now - lastTs) / 1000);
       lastTs = now;
-      bouncePhase += dt * (pet?.isSleeping ? 1.8 : mgState.active ? 6.5 : 4.2);
+      const walking = !mgState.active && pet && pet.stage !== "egg" && !pet.isSleeping && Math.abs(targetX - petX) > 4;
+      bouncePhase += dt * (pet?.isSleeping ? 1.8 : mgState.active ? 6.5 : walking ? 9.5 : 4.2);
 
-      // Posisi Chippy
+      // Posisi Chippy (jalan pakai panah keyboard, miringkan HP, atau ketuk lantai)
       if (mgState.active && mgState.type === "catch") {
         petX += (mgState.petX - petX) * Math.min(1, dt * 20);
       } else if (mgState.active && mgState.type === "bubble") {
         petX += (380 - petX) * Math.min(1, dt * 8);
       } else if (pet && pet.stage !== "egg" && !pet.isSleeping) {
-        if (Math.abs(motionTiltX) > 0.08) targetX += motionTiltX * 220 * dt;
-        targetX = Math.max(195, Math.min(555, targetX));
-        petX += (targetX - petX) * Math.min(1, dt * 6);
+        const keyDir = (keyR ? 1 : 0) - (keyL ? 1 : 0);
+        if (keyDir !== 0) targetX += keyDir * 250 * dt;
+        else if (Math.abs(motionTiltX) > 0.08) targetX += motionTiltX * 220 * dt;
+        targetX = Math.max(130, Math.min(630, targetX));
+        petX += (targetX - petX) * Math.min(1, dt * 7);
       }
 
       // Render Mini-Game Entities
@@ -987,14 +992,18 @@
       const infoNow = socket.getRoomInfo();
       const inPlaydate = infoNow.mode !== "solo" && infoNow.roomType === "playdate" && !mgState.active;
       const pdScale = inPlaydate && playdatePets.length >= 2 ? 0.84 : 1;
-      const displayPetX = inPlaydate && playdatePets.length >= 2 ? (PLAYDATE_X[infoNow.me?.slot] || 215) : petX;
       $("myNameplate").setAttribute("opacity", inPlaydate ? "1" : "0");
       if (inPlaydate && pet) {
         $("myNameplateText").textContent = pet.name;
         $("myNameplate").querySelector("rect").setAttribute("stroke", infoNow.me?.color || "#0ea5e9");
+        if (now - lastPdPosSentAt > 160 && Math.abs(targetX - lastPdPosSentX) >= 4) {
+          lastPdPosSentAt = now;
+          lastPdPosSentX = targetX;
+          socket.sendPlaydatePos(targetX);
+        }
       }
 
-      $("petRoot").setAttribute("transform", `translate(${(displayPetX + shiverX).toFixed(1)}, 342)`);
+      $("petRoot").setAttribute("transform", `translate(${(petX + shiverX).toFixed(1)}, 342)`);
       $("petBodyAnim").setAttribute(
         "transform",
         `translate(0, ${bobY.toFixed(1)}) rotate(${rockAngle.toFixed(1)}) scale(${(sx * pdScale).toFixed(3)}, ${(sy * pdScale).toFixed(3)})`
@@ -1031,7 +1040,7 @@
           petting: isPetting,
           reaction: activeReaction,
           sad: !isPetting && !isGiggling && !activeReaction && (pet.isSick || pet.stats.hunger < 25 || (mgState.active && mgState.stunned)),
-        });
+        }, $("petBodyAnim"));
       }
 
       if (pet?.isSleeping && !mgState.active && !pet.daycare?.active) {
@@ -1436,10 +1445,14 @@
       }
     }
     window.addEventListener("keydown", (e) => {
-      if (!mgState.active) return;
-      if (e.code === "ArrowLeft" || e.code === "KeyA") { keyL = true; syncHostDir(); }
-      else if (e.code === "ArrowRight" || e.code === "KeyD") { keyR = true; syncHostDir(); }
-      else if (e.code === "Space") {
+      if (e.target.closest("dialog, input, textarea, select")) return;
+      if (e.code === "ArrowLeft" || e.code === "KeyA") {
+        keyL = true;
+        if (mgState.active) syncHostDir();
+      } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+        keyR = true;
+        if (mgState.active) syncHostDir();
+      } else if (e.code === "Space" && mgState.active) {
         e.preventDefault();
         if (e.repeat) return;
         ensureAudio();
@@ -1448,8 +1461,8 @@
       }
     });
     window.addEventListener("keyup", (e) => {
-      if (e.code === "ArrowLeft" || e.code === "KeyA") { keyL = false; syncHostDir(); }
-      else if (e.code === "ArrowRight" || e.code === "KeyD") { keyR = false; syncHostDir(); }
+      if (e.code === "ArrowLeft" || e.code === "KeyA") { keyL = false; if (mgState.active) syncHostDir(); }
+      else if (e.code === "ArrowRight" || e.code === "KeyD") { keyR = false; if (mgState.active) syncHostDir(); }
     });
 
     // Benda-benda interaktif di kamar (bebek karet, lampu, jendela, tanaman, rak)
@@ -1521,7 +1534,14 @@
 
     let hostDragging = false;
     let lastStroke = 0;
-    $("roomSvg").addEventListener("pointerdown", () => {
+    function toSvgCoords(e) {
+      const rect = $("roomSvg").getBoundingClientRect();
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * 760,
+        y: ((e.clientY - rect.top) / rect.height) * 440,
+      };
+    }
+    $("roomSvg").addEventListener("pointerdown", (e) => {
       if (mgState.active) {
         if (mgState.type === "bubble") {
           ensureAudio();
@@ -1530,8 +1550,18 @@
         return;
       }
       ensureAudio();
-      hostDragging = true;
-      socket.emit("petStroke");
+      const pt = toSvgCoords(e);
+      const onMyPet = !pet || pet.stage === "egg" || (Math.abs(pt.x - petX) <= 72 && pt.y >= 195 && pt.y <= 385);
+      if (onMyPet || pet.isSleeping || pet.daycare?.active) {
+        hostDragging = true;
+        socket.emit("petStroke");
+      } else {
+        // Ketuk lantai/kamar untuk menyuruh peliharaan jalan-jalan ke titik tersebut
+        targetX = Math.max(130, Math.min(630, pt.x));
+        spawnFx("🐾", targetX, 360, 18, "#0f766e");
+        const info = socket.getRoomInfo();
+        if (info.mode !== "solo" && info.roomType === "playdate") socket.sendPlaydatePos(targetX);
+      }
     });
     window.addEventListener("pointerup", () => { hostDragging = false; });
     $("roomSvg").addEventListener("pointermove", () => {
@@ -1683,12 +1713,19 @@
       $("btnChat").hidden = !online;
       $("fsChat").hidden = !online;
       if (!online) {
+        lastPdPosSentX = 380;
         unreadChats = 0;
         syncChatBtn();
         if ($("chatDialog").open) $("chatDialog").close();
         clearChatFeed();
       }
       if (online) {
+        if (st.roomType === "playdate" && st.me?.slot && lastPdPosSentX === 380) {
+          targetX = PLAYDATE_X[st.me.slot] || 215;
+          petX = targetX;
+          lastPdPosSentX = targetX;
+          socket.sendPlaydatePos(targetX);
+        }
         $("coopCodeDisplay").textContent = st.code;
         const typeLabel = st.roomType === "playdate" ? "🎉 Playdate" : "🤝 Rawat Bareng";
         $("coopRoleBadge").textContent = `${typeLabel} • ${st.mode === "host" ? "Pemilik" : "Tamu"}`;
@@ -1771,15 +1808,16 @@
             e.stopPropagation();
             ensureAudio();
             socket.petFriend(fp.slot);
-            spawnFx("❤️", PLAYDATE_X[fp.slot] || 400, 250, 22, socket.getRoomInfo().me?.color || "#f43f5e");
+            spawnFx("❤️", rec.x || PLAYDATE_X[fp.slot] || 400, 250, 22, socket.getRoomInfo().me?.color || "#f43f5e");
             effect("purr");
           });
           layer.appendChild(root);
-          rec = { root, body, data: fp, rxUntil: 0, rxKind: null, petUntil: 0, giggleUntil: 0, handColor: "#0ea5e9", phase: fp.slot * 1.3, lastTs: 0 };
+          const startX = Number.isFinite(fp.x) ? fp.x : (PLAYDATE_X[fp.slot] || 440);
+          rec = { root, body, data: fp, x: startX, targetX: startX, rxUntil: 0, rxKind: null, petUntil: 0, giggleUntil: 0, handColor: "#0ea5e9", phase: fp.slot * 1.3, lastTs: 0 };
           friendNodes.set(fp.slot, rec);
         }
         rec.data = fp;
-        rec.root.setAttribute("transform", `translate(${PLAYDATE_X[fp.slot] || 440}, 342)`);
+        rec.targetX = Number.isFinite(fp.x) ? fp.x : (PLAYDATE_X[fp.slot] || 440);
         rec.root.querySelector("[data-fname]").textContent = fp.name || "Teman";
         rec.root.querySelector("rect").setAttribute("stroke", fp.ownerColor || "#f97316");
         paintChippy(fp, rec.body);
@@ -1811,7 +1849,10 @@
     function animateFriends(now, dt) {
       for (const rec of friendNodes.values()) {
         const fp = rec.data;
-        rec.phase += dt * (fp.isSleeping ? 1.8 : 4.1);
+        rec.x += (rec.targetX - rec.x) * Math.min(1, dt * 7);
+        rec.root.setAttribute("transform", `translate(${rec.x.toFixed(1)}, 342)`);
+        const fWalk = !fp.isSleeping && Math.abs(rec.targetX - rec.x) > 4;
+        rec.phase += dt * (fp.isSleeping ? 1.8 : fWalk ? 9.2 : 4.1);
         const isPet = now < rec.petUntil && !fp.isSleeping && fp.stage !== "egg";
         const isGig = now < rec.giggleUntil && !fp.isSleeping && fp.stage !== "egg";
         const rx = now < rec.rxUntil && !fp.isSleeping && fp.stage !== "egg" ? rec.rxKind : null;
