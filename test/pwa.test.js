@@ -26,6 +26,17 @@ test("PWA mandiri: menetas, elus giggle, camilan lucu, ganti warna, sandbox, dan
   sock.emit("registerHost");
 
   assert.equal(state.stage, "egg");
+  assert.equal(state.species, "bunny");
+  assert.equal(state.needsSpeciesPick, true);
+
+  // Pilih jenis hewan Dino + nama panggilan, dan tolak jenis tak dikenal
+  sock.emit("setSpecies", { species: "naga" });
+  assert.equal(state.species, "bunny");
+  sock.emit("setSpecies", { species: "dino", name: "Rexy" });
+  assert.equal(state.species, "dino");
+  assert.equal(state.name, "Rexy");
+  assert.equal(state.needsSpeciesPick, false);
+
   // Tetaskan telur
   for (let i = 0; i < 8; i++) { sock.emit("petAction", { action: "feed" }); await wait(190); }
   assert.equal(state.stage, "baby");
@@ -54,6 +65,8 @@ test("PWA mandiri: menetas, elus giggle, camilan lucu, ganti warna, sandbox, dan
   sock2.on("petState", (s) => { state2 = s; });
   sock2.importSave(exported);
   assert.equal(state2.stage, "baby");
+  assert.equal(state2.species, "dino");
+  assert.equal(state2.name, "Rexy");
   assert.equal(state2.sandboxMode, true);
 
   // Pastikan file manifest & ikon PWA valid
@@ -197,4 +210,37 @@ test("Main Bareng Online (Peer-to-Peer): host + tamu sinkron, aksi & ping diteru
   assert.equal(sepupu.getRoomInfo().code, handed.newCode);
   assert.equal(guest.getRoomInfo().peers.length, 2);
   assert.equal(sepupuState.stage, "baby");
+
+  // Uji Mode Playdate Online: tiap pemain membawa hewan sendiri ke 1 kamar & bisa saling elus
+  const pdHostEng = createLocalSocket({ storage: memStorage() });
+  const pdGuestEng = createLocalSocket({ storage: memStorage() });
+  const pdHost = createMultiplayerSocket(pdHostEng, { Peer: MockPeer });
+  const pdGuest = createMultiplayerSocket(pdGuestEng, { Peer: MockPeer });
+  t.after(() => { pdHost.destroy(); pdGuest.destroy(); });
+
+  let pdHostPets = [];
+  let pdGuestPets = [];
+  const pdGuestEvents = [];
+  pdHost.on("playdateUpdate", (u) => { pdHostPets = u.pets; });
+  pdGuest.on("playdateUpdate", (u) => { pdGuestPets = u.pets; });
+  pdGuest.on("petEvent", (e) => pdGuestEvents.push(e));
+
+  pdHost.emit("registerHost");
+  pdHost.emit("setSpecies", { species: "dino", name: "Rexy" });
+  pdGuest.emit("registerHost");
+  pdGuest.emit("setSpecies", { species: "cat", name: "Mochi" });
+  for (let i = 0; i < 8; i++) { pdGuest.emit("petAction", { action: "feed" }); await wait(190); }
+
+  const pdRoom = await pdHost.hostRoom("Mas Abyan", null, null, "playdate");
+  const pdJoin = await pdGuest.joinRoom(pdRoom.code, "Raina");
+  await wait(120);
+  assert.equal(pdJoin.roomType, "playdate");
+  assert.equal(pdHostPets.length, 2);
+  assert.equal(pdGuestPets.length, 2);
+  assert.deepEqual(pdHostPets.map((p) => p.species), ["dino", "cat"]);
+
+  // Mas Abyan mengelus Mochi (hewan Raina) di kamar Playdate
+  pdHost.petFriend(2);
+  await wait(100);
+  assert.ok(pdGuestEvents.some((e) => e.type === "petted" && e.byName === "Mas Abyan"));
 });

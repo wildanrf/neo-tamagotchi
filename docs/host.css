@@ -201,6 +201,14 @@ summary { cursor: pointer; }
 .chat-quick button:active { background: #fef3c7; }
 .chat-form { display: flex; gap: 8px; }
 .chat-form input { flex: 1; min-width: 0; font-size: 1.05rem; padding: 9px 12px; border: 2px solid var(--line); border-radius: 14px; }
+.species-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.species-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border-radius: 18px; background: #f8fafc; border: 3px solid var(--line); font-weight: 800; font-size: 0.98rem; cursor: pointer; }
+.species-card svg { width: 72px; height: 68px; }
+.species-card.picked { background: #ccfbf1; border-color: #0d9488; box-shadow: 0 0 0 3px #99f6e4; }
+.host-mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.host-mode-grid .btn-main { padding: 10px 10px; font-size: 0.98rem; border-radius: 16px; line-height: 1.2; }
+.host-mode-grid .btn-playdate { background: #9333ea; }
+.friend-pet { cursor: pointer; }
 
 /* Kontrol sentuh mini-game untuk layar HP & tablet */
 .touch-mg-bar { display: none; gap: 10px; padding: 10px 12px 12px; background: #f8fafc; border-top: 2px solid var(--line); }

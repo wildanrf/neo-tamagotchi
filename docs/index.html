@@ -223,6 +223,7 @@
           </g>
 
           <g id="poopLayer"></g>
+          <g id="friendsLayer"></g>
 
           <!-- Pet / Egg -->
           <g id="petRoot" transform="translate(380, 342)">
@@ -230,6 +231,10 @@
             <!-- Dash Aura Ring -->
             <circle id="dashAura" cx="0" cy="-24" r="62" fill="none" stroke="#38bdf8" stroke-width="5" stroke-dasharray="14 8" opacity="0" />
             <g id="petBodyAnim"></g>
+            <g id="myNameplate" transform="translate(0, 38)" opacity="0">
+              <rect x="-46" y="-12" width="92" height="22" rx="11" fill="#ffffff" stroke="#0ea5e9" stroke-width="2.5" />
+              <text id="myNameplateText" x="0" y="3" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">Chippy</text>
+            </g>
             <g id="needBubble" transform="translate(66, -112)" style="display:none;">
               <circle cx="-22" cy="30" r="5" fill="#ffffff" stroke="#1e293b" stroke-width="2.5" />
               <circle cx="0" cy="0" r="27" fill="#ffffff" stroke="#1e293b" stroke-width="3" />
@@ -330,6 +335,7 @@
         <label for="nameField">Nama peliharaan</label>
         <div class="row"><input id="nameField" maxlength="14" autocomplete="off" /><button class="btn-main">Simpan</button></div>
       </form>
+      <div class="row"><p>Pilih jenis hewan (Kelinci, Kucing, Anjing, Beruang, Dino).</p><button type="button" class="tool" id="btnPickSpecies">🐾 Ganti Hewan</button></div>
       <div>
         <label for="speedField">Kecepatan waktu</label>
         <select id="speedField"><option value="normal">Santai, untuk sehari-hari</option><option value="demo">Demo Cepat, untuk mencoba-coba</option></select>
@@ -386,8 +392,11 @@
         </div>
         <div class="coop-card">
           <strong>1. Ajak teman masuk ke kamarmu</strong>
-          <p>Bagikan kode ruang atau link WhatsApp ke Raina / sepupu (maksimal 4 pemain).</p>
-          <button type="button" class="btn-main" id="btnHostRoom">🏠 Buat Ruang Main Bareng</button>
+          <p>Pilih mode main bareng (maksimal 4 pemain):</p>
+          <div class="host-mode-grid">
+            <button type="button" class="btn-main" id="btnHostRoom">🤝 Rawat Bareng<br /><small style="font-weight:500;">1 hewan bersama</small></button>
+            <button type="button" class="btn-main btn-playdate" id="btnHostPlaydate">🎉 Playdate<br /><small style="font-weight:500;">Bawa hewan sendiri</small></button>
+          </div>
         </div>
         <div class="coop-card">
           <strong>2. Atau gabung ke kamar teman</strong>
@@ -449,6 +458,18 @@
     </div>
   </dialog>
 
+  <dialog class="shop-dialog" id="speciesDialog" aria-label="Pilih Hewan Peliharaan" style="width:min(480px, calc(100vw - 20px));">
+    <div class="shop-head"><div class="shop-head-row"><h2>🥚 Pilih Hewan Peliharaanmu!</h2><button class="shop-close" id="btnCloseSpecies">Tutup</button></div></div>
+    <form class="settings" id="speciesForm">
+      <div class="species-grid" id="speciesGrid"></div>
+      <div>
+        <label for="speciesNameInput">Nama panggilan</label>
+        <input id="speciesNameInput" maxlength="14" placeholder="Misal: Chippy, Mochi, Dino" autocomplete="off" style="margin-top:4px;" />
+      </div>
+      <button class="btn-main" type="submit" style="width:100%;">✨ Pilih Hewan Ini!</button>
+    </form>
+  </dialog>
+
   <script src="./local-engine.js"></script>
   <script src="./multiplayer.js"></script>
   <script src="./shop.js"></script>
@@ -497,6 +518,10 @@
     let petHandPhase = 0;
     let reactionKind = null;
     let reactionUntil = 0;
+    let playdatePets = [];
+    let playdateTheme = null;
+    const friendNodes = new Map(); // slot -> { root, body, data, rxUntil, rxKind, petUntil, handColor, phase }
+    const PLAYDATE_X = { 1: 215, 2: 335, 3: 455, 4: 565 };
 
     function triggerReaction(kind, durMs = 1700, withSound = true) {
       reactionKind = kind;
@@ -741,7 +766,7 @@
       $("dashAura").setAttribute("r", grown ? 78 : 62);
       $("dashAura").setAttribute("cy", grown ? -36 : -24);
       $("needBubble").setAttribute("transform", grown ? "translate(88, -146)" : "translate(66, -112)");
-      renderTheme(state.shop.theme);
+      renderTheme(playdateTheme || state.shop.theme);
       updateMusic();
       $("petName").textContent = state.name;
       $("coinChip").textContent = `🪙 ${state.coins}`;
@@ -959,15 +984,27 @@
           ? 1 - squishAmt * 0.09
           : 1;
 
-      $("petRoot").setAttribute("transform", `translate(${(petX + shiverX).toFixed(1)}, 342)`);
+      const infoNow = socket.getRoomInfo();
+      const inPlaydate = infoNow.mode !== "solo" && infoNow.roomType === "playdate" && !mgState.active;
+      const pdScale = inPlaydate && playdatePets.length >= 2 ? 0.84 : 1;
+      const displayPetX = inPlaydate && playdatePets.length >= 2 ? (PLAYDATE_X[infoNow.me?.slot] || 215) : petX;
+      $("myNameplate").setAttribute("opacity", inPlaydate ? "1" : "0");
+      if (inPlaydate && pet) {
+        $("myNameplateText").textContent = pet.name;
+        $("myNameplate").querySelector("rect").setAttribute("stroke", infoNow.me?.color || "#0ea5e9");
+      }
+
+      $("petRoot").setAttribute("transform", `translate(${(displayPetX + shiverX).toFixed(1)}, 342)`);
       $("petBodyAnim").setAttribute(
         "transform",
-        `translate(0, ${bobY.toFixed(1)}) rotate(${rockAngle.toFixed(1)}) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`
+        `translate(0, ${bobY.toFixed(1)}) rotate(${rockAngle.toFixed(1)}) scale(${(sx * pdScale).toFixed(3)}, ${(sy * pdScale).toFixed(3)})`
       );
+      $("friendsLayer").style.display = inPlaydate ? "" : "none";
+      if (inPlaydate) animateFriends(now, dt);
       $("dashAura").setAttribute("opacity", mgState.active && mgState.dashing ? "0.9" : "0");
-      $("dizzyMark").setAttribute("opacity", mgState.active && mgState.stunned ? "1" : "0");
+      setPartOpacity($("petBodyAnim"), "dizzyMark", mgState.active && mgState.stunned);
 
-      const petHand = $("petHand");
+      const petHand = partOf($("petBodyAnim"), "petHand");
       if (petHand) {
         petHand.setAttribute("opacity", isPetting ? "1" : "0");
         if (isPetting) {
@@ -975,7 +1012,8 @@
           const hx = Math.sin(petHandPhase) * 20;
           const hy = Math.abs(Math.cos(petHandPhase)) * 6;
           const hrot = Math.sin(petHandPhase) * 12;
-          $("petHandMove").setAttribute("transform", `translate(${hx.toFixed(1)}, ${hy.toFixed(1)}) rotate(${hrot.toFixed(1)} 0 -86)`);
+          const moveNode = partOf($("petBodyAnim"), "petHandMove");
+          if (moveNode) moveNode.setAttribute("transform", `translate(${hx.toFixed(1)}, ${hy.toFixed(1)}) rotate(${hrot.toFixed(1)} 0 -86)`);
         }
       }
 
@@ -1078,7 +1116,8 @@
       } else if (ev.type === "petted") {
         pettingUntil = now + 950;
         squishAmt = 1;
-        if (ev.byColor && $("petHandCuff")) $("petHandCuff").setAttribute("fill", ev.byColor);
+        const cuff = partOf($("petBodyAnim"), "petHandCuff");
+        if (ev.byColor && cuff) cuff.setAttribute("fill", ev.byColor);
         if (ev.giggle) {
           giggleUntil = now + 1450;
           moodOverride = "happy";
@@ -1297,6 +1336,44 @@
       $("settingsDialog").showModal();
     });
     $("btnCloseSettings").addEventListener("click", () => $("settingsDialog").close());
+
+    // ---------- Pemilih Jenis Hewan (5 Spesies) ----------
+    let pickedSpecies = "bunny";
+    let speciesAutoOpened = false;
+    function renderSpeciesCards() {
+      const grid = $("speciesGrid");
+      grid.innerHTML = "";
+      const colorId = pet?.shop?.color || "mint";
+      SPECIES_LIST.forEach((sp) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `species-card${pickedSpecies === sp.id ? " picked" : ""}`;
+        btn.innerHTML = `${speciesPreviewSvg(sp.id, colorId)}<span>${sp.icon} ${sp.name}</span>`;
+        btn.addEventListener("click", () => {
+          pickedSpecies = sp.id;
+          renderSpeciesCards();
+        });
+        grid.appendChild(btn);
+      });
+    }
+    function openSpeciesPicker() {
+      pickedSpecies = pet?.species || "bunny";
+      $("speciesNameInput").value = pet?.name || "Chippy";
+      renderSpeciesCards();
+      if (!$("speciesDialog").open) $("speciesDialog").showModal();
+    }
+    $("btnPickSpecies").addEventListener("click", () => {
+      $("settingsDialog").close();
+      openSpeciesPicker();
+    });
+    $("btnCloseSpecies").addEventListener("click", () => $("speciesDialog").close());
+    $("speciesForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = $("speciesNameInput").value.trim() || pet?.name || "Chippy";
+      socket.emit("setSpecies", { species: pickedSpecies, name });
+      $("speciesDialog").close();
+      showToast(`🐾 Halo ${name}!`);
+    });
     $("renameForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const name = $("nameField").value.trim();
@@ -1600,7 +1677,9 @@
       $("coopSetupView").hidden = online;
       $("coopLiveView").hidden = !online;
       $("btnCoop").classList.toggle("coop-live", online);
-      $("btnCoop").textContent = online ? `👥 ${st.code} (${st.peers.length})` : "👥 Main Bareng";
+      $("btnCoop").textContent = online
+        ? `${st.roomType === "playdate" ? "🎉" : "👥"} ${st.code} (${st.peers.length})`
+        : "👥 Main Bareng";
       $("btnChat").hidden = !online;
       $("fsChat").hidden = !online;
       if (!online) {
@@ -1611,9 +1690,10 @@
       }
       if (online) {
         $("coopCodeDisplay").textContent = st.code;
-        $("coopRoleBadge").textContent = st.mode === "host" ? "Pemilik Ruang" : "Tamu";
+        const typeLabel = st.roomType === "playdate" ? "🎉 Playdate" : "🤝 Rawat Bareng";
+        $("coopRoleBadge").textContent = `${typeLabel} • ${st.mode === "host" ? "Pemilik" : "Tamu"}`;
         if (document.activeElement !== $("liveNameInput")) $("liveNameInput").value = st.me?.name || "";
-        const canTransfer = st.mode === "host" && (st.peers?.length || 0) >= 2;
+        const canTransfer = st.mode === "host" && st.roomType === "coop" && (st.peers?.length || 0) >= 2;
         $("btnTransferHost").hidden = !canTransfer;
         if (canTransfer) {
           const nextFriend = st.peers.find((p) => !p.isHost);
@@ -1642,20 +1722,124 @@
     $("btnCloseCoop").addEventListener("click", () => $("coopDialog").close());
     $("coopDialog").addEventListener("click", (e) => { if (e.target === $("coopDialog")) $("coopDialog").close(); });
 
-    $("btnHostRoom").addEventListener("click", async () => {
+    async function startHosting(roomType) {
       const name = $("coopName").value.trim() || "Mas Abyan";
       try { localStorage.setItem(COOP_NAME_KEY, name); } catch {}
       $("btnHostRoom").disabled = true;
+      $("btnHostPlaydate").disabled = true;
       setCoopStatus("Membuat ruang online...");
       try {
-        await socket.hostRoom(name);
-        setCoopStatus("Ruang siap! Bagikan kode atau link ke teman.");
+        await socket.hostRoom(name, null, null, roomType);
+        setCoopStatus(roomType === "playdate" ? "Ruang Playdate siap! Ajak teman bawa hewannya!" : "Ruang siap! Bagikan kode atau link ke teman.");
       } catch (err) {
         setCoopStatus(err.message || "Gagal membuat ruang.", true);
       } finally {
         $("btnHostRoom").disabled = false;
+        $("btnHostPlaydate").disabled = false;
       }
-    });
+    }
+    $("btnHostRoom").addEventListener("click", () => startHosting("coop"));
+    $("btnHostPlaydate").addEventListener("click", () => startHosting("playdate"));
+
+    // ---------- Rendering Hewan Teman di Mode Playdate ----------
+    function syncPlaydateFriends({ pets = [], theme = null } = {}) {
+      playdatePets = pets;
+      playdateTheme = theme;
+      if (pet) renderTheme(playdateTheme || pet.shop.theme);
+      const mySlot = socket.getRoomInfo().me?.slot;
+      const layer = $("friendsLayer");
+      const ns = "http://www.w3.org/2000/svg";
+      const activeSlots = new Set();
+
+      for (const fp of pets) {
+        if (fp.slot === mySlot || fp.daycare) continue;
+        activeSlots.add(fp.slot);
+        let rec = friendNodes.get(fp.slot);
+        if (!rec) {
+          const root = document.createElementNS(ns, "g");
+          root.setAttribute("class", "friend-pet");
+          root.innerHTML = `<ellipse cx="0" cy="24" rx="40" ry="10" fill="rgba(15,23,42,0.16)" />
+            <g data-fbody></g>
+            <g transform="translate(0, 38)">
+              <rect x="-46" y="-12" width="92" height="22" rx="11" fill="#ffffff" stroke="${fp.ownerColor || "#f97316"}" stroke-width="2.5" />
+              <text data-fname x="0" y="3" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a"></text>
+            </g>`;
+          const body = root.querySelector("[data-fbody]");
+          body.innerHTML = CHIPPY_ART;
+          root.addEventListener("pointerdown", (e) => {
+            if (mgState.active) return;
+            e.stopPropagation();
+            ensureAudio();
+            socket.petFriend(fp.slot);
+            spawnFx("❤️", PLAYDATE_X[fp.slot] || 400, 250, 22, socket.getRoomInfo().me?.color || "#f43f5e");
+            effect("purr");
+          });
+          layer.appendChild(root);
+          rec = { root, body, data: fp, rxUntil: 0, rxKind: null, petUntil: 0, giggleUntil: 0, handColor: "#0ea5e9", phase: fp.slot * 1.3, lastTs: 0 };
+          friendNodes.set(fp.slot, rec);
+        }
+        rec.data = fp;
+        rec.root.setAttribute("transform", `translate(${PLAYDATE_X[fp.slot] || 440}, 342)`);
+        rec.root.querySelector("[data-fname]").textContent = fp.name || "Teman";
+        rec.root.querySelector("rect").setAttribute("stroke", fp.ownerColor || "#f97316");
+        paintChippy(fp, rec.body);
+
+        if (fp.rx && fp.ts !== rec.lastTs) {
+          rec.lastTs = fp.ts;
+          const now = performance.now();
+          const dur = fp.rx.dur || 1100;
+          if (fp.rx.kind === "petted" || fp.rx.kind === "giggle") {
+            rec.petUntil = now + 950;
+            rec.handColor = fp.rx.byColor || "#0ea5e9";
+            if (fp.rx.kind === "giggle") rec.giggleUntil = now + dur;
+          } else {
+            rec.rxKind = fp.rx.kind;
+            rec.rxUntil = now + dur;
+          }
+        }
+      }
+
+      for (const [slot, rec] of friendNodes.entries()) {
+        if (!activeSlots.has(slot)) {
+          rec.root.remove();
+          friendNodes.delete(slot);
+        }
+      }
+    }
+    socket.on("playdateUpdate", syncPlaydateFriends);
+
+    function animateFriends(now, dt) {
+      for (const rec of friendNodes.values()) {
+        const fp = rec.data;
+        rec.phase += dt * (fp.isSleeping ? 1.8 : 4.1);
+        const isPet = now < rec.petUntil && !fp.isSleeping && fp.stage !== "egg";
+        const isGig = now < rec.giggleUntil && !fp.isSleeping && fp.stage !== "egg";
+        const rx = now < rec.rxUntil && !fp.isSleeping && fp.stage !== "egg" ? rec.rxKind : null;
+        const bob = fp.isSleeping ? Math.sin(rec.phase) * 2 : rx === "spicy" ? Math.abs(Math.sin(now / 45)) * -20 : isGig ? Math.abs(Math.sin(now / 75)) * -15 : Math.abs(Math.sin(rec.phase)) * -6;
+        const rot = rx === "splash" ? Math.sin(now / 26) * 16 : rx === "spicy" ? Math.sin(now / 40) * 12 : isGig ? Math.sin(now / 55) * 12 : isPet ? Math.sin(now / 110) * 6 : 0;
+        rec.body.setAttribute("transform", `translate(0, ${bob.toFixed(1)}) rotate(${rot.toFixed(1)}) scale(0.84)`);
+        const hand = partOf(rec.body, "petHand");
+        if (hand) {
+          hand.setAttribute("opacity", isPet ? "1" : "0");
+          const cuff = partOf(rec.body, "petHandCuff");
+          if (cuff) cuff.setAttribute("fill", rec.handColor);
+          if (isPet) {
+            const mv = partOf(rec.body, "petHandMove");
+            if (mv) mv.setAttribute("transform", `translate(${(Math.sin(now / 90) * 18).toFixed(1)}, 3) rotate(${(Math.sin(now / 90) * 10).toFixed(1)} 0 -86)`);
+          }
+        }
+        if (fp.stage !== "egg") {
+          paintFace({
+            sleeping: fp.isSleeping,
+            happy: isPet || isGig || (fp.stats?.happiness || 0) > 86,
+            giggle: isGig,
+            petting: isPet,
+            reaction: rx,
+            sad: !isPet && !isGig && !rx && (fp.isSick || (fp.stats?.hunger || 50) < 25),
+          }, rec.body);
+        }
+      }
+    }
 
     $("joinRoomForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1821,6 +2005,10 @@
 
     // Mulai mesin lokal
     socket.emit("registerHost");
+    if (pet?.needsSpeciesPick && !inviteRoom && !speciesAutoOpened) {
+      speciesAutoOpened = true;
+      setTimeout(openSpeciesPicker, 250);
+    }
     requestAnimationFrame(animate);
   </script>
 </body>

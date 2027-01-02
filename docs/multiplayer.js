@@ -49,13 +49,16 @@
     const PeerFactory = opts.Peer || null;
     const listeners = new Map();
     let mode = "solo"; // 'solo' | 'host' | 'guest'
+    let roomType = "coop"; // 'coop' | 'playdate'
     let roomCode = "";
     let myInfo = { slot: 1, name: "Mas Abyan", color: SLOT_COLORS[1] };
     let peer = null;
     let hostConn = null;
     const guests = new Map(); // conn -> { slot, name, color }
+    const playdateMap = new Map(); // slot -> petPresence
     let peerList = [];
     let chatHistory = [];
+    let playdateTheme = null;
 
     function fire(event, payload) {
       const fns = listeners.get(event);
@@ -75,13 +78,55 @@
     function emitRoomStatus(extra = {}) {
       const status = {
         mode,
+        roomType,
         code: roomCode,
         me: myInfo,
         peers: peerList,
         ...extra,
       };
       fire("roomStatus", status);
-      if (mode === "host") broadcast({ t: "peers", peers: peerList });
+      if (mode === "host") broadcast({ t: "peers", peers: peerList, roomType });
+    }
+
+    function buildMyPresence(rx = null) {
+      const s = localEngine.getSnapshot().petState;
+      return {
+        slot: myInfo.slot,
+        ownerName: myInfo.name,
+        ownerColor: myInfo.color,
+        name: s.name,
+        species: s.species || "bunny",
+        stage: s.stage,
+        evolutionPath: s.evolutionPath,
+        eggProgress: s.eggProgress,
+        isSleeping: s.isSleeping,
+        isSick: s.isSick,
+        daycare: Boolean(s.daycare?.active),
+        stats: { hunger: s.stats.hunger, happiness: s.stats.happiness },
+        shop: { color: s.shop?.color || "mint", equipped: s.shop?.equipped || {}, theme: s.shop?.theme || "sunny" },
+        rx: rx || null,
+        ts: Date.now(),
+      };
+    }
+
+    function broadcastPlaydate() {
+      if (roomType !== "playdate") return;
+      const list = Array.from(playdateMap.values()).sort((a, b) => a.slot - b.slot);
+      const hostPet = playdateMap.get(1);
+      playdateTheme = hostPet?.shop?.theme || "sunny";
+      fire("playdateUpdate", { pets: list, theme: playdateTheme });
+      if (mode === "host") broadcast({ t: "pdPets", pets: list, theme: playdateTheme });
+    }
+
+    function sendMyPresence(rx = null) {
+      if (roomType !== "playdate" || mode === "solo") return;
+      const presence = buildMyPresence(rx);
+      if (mode === "host") {
+        playdateMap.set(1, presence);
+        broadcastPlaydate();
+      } else if (mode === "guest" && hostConn && hostConn.open) {
+        try { hostConn.send({ t: "pdPresence", presence }); } catch {}
+      }
     }
 
     function refreshHostPeers() {
@@ -117,8 +162,30 @@
 
     // Teruskan semua event dari localEngine ke UI lokal (saat solo/host) dan ke semua tamu (saat host)
     let lastMgBroadcast = 0;
+    let lastPdSync = 0;
     RELAY_EVENTS.forEach((evName) => {
       localEngine.on(evName, (payload) => {
+        // Di mode Playdate, setiap HP selalu merender localEngine-nya sendiri + mengirim ringkasan hewan ke ruang
+        if (roomType === "playdate" && mode !== "solo") {
+          fire(evName, payload);
+          if (evName === "petState") {
+            const now = Date.now();
+            if (now - lastPdSync >= 450) {
+              lastPdSync = now;
+              sendMyPresence();
+            }
+          } else if (evName === "petEvent") {
+            if (payload?.type === "petted") sendMyPresence({ kind: payload.giggle ? "giggle" : "petted", byColor: payload.byColor, dur: payload.giggle ? 1450 : 950 });
+            else if (payload?.type === "feed" && payload.reaction) sendMyPresence({ kind: payload.reaction, dur: 1700 });
+            else if (payload?.type === "clean") sendMyPresence({ kind: "splash", dur: 1050 });
+          } else if (evName === "coopPing") {
+            if (mode === "host") broadcast({ t: "ev", name: "coopPing", payload });
+            else if (mode === "guest" && hostConn && hostConn.open) {
+              try { hostConn.send({ t: "pdPing", payload }); } catch {}
+            }
+          }
+          return;
+        }
         if (mode === "guest") return;
         fire(evName, payload);
         if (mode !== "host") return;
@@ -134,7 +201,7 @@
       });
     });
     localEngine.on("shopCatalog", (cat) => {
-      if (mode !== "guest") fire("shopCatalog", cat);
+      if (mode !== "guest" || roomType === "playdate") fire("shopCatalog", cat);
     });
 
     function cleanupPeer() {
@@ -156,10 +223,14 @@
       const wasOnline = mode !== "solo";
       cleanupPeer();
       mode = "solo";
+      roomType = "coop";
       roomCode = "";
       peerList = [];
       chatHistory = [];
+      playdateMap.clear();
+      playdateTheme = null;
       myInfo = { ...myInfo, slot: 1, color: SLOT_COLORS[1] };
+      fire("playdateUpdate", { pets: [], theme: null });
       emitRoomStatus({ message: reasonText });
       if (wasOnline) {
         const snap = localEngine.getSnapshot();
@@ -175,8 +246,10 @@
       return loadPeerJs();
     }
 
-    async function hostRoom(name, forcedCode = null, initialChat = null) {
+    async function hostRoom(name, forcedCode = null, initialChat = null, nextType = "coop") {
       cleanupPeer();
+      roomType = nextType === "playdate" ? "playdate" : "coop";
+      playdateMap.clear();
       myInfo = { slot: 1, name: cleanName(name, "Host"), color: SLOT_COLORS[1] };
       if (Array.isArray(initialChat)) chatHistory = initialChat.slice(-40);
       emitRoomStatus({ connecting: true, message: "Membuat ruang online..." });
@@ -210,9 +283,11 @@
           mode = "host";
           roomCode = code;
           refreshHostPeers();
+          if (roomType === "playdate") sendMyPresence();
           if (chatHistory.length > 0) fire("chatHistory", chatHistory);
-          fire("petEvent", { type: "notice", text: `Ruang ${code} aktif! Bagikan kode ke teman.` });
-          resolve({ code });
+          const label = roomType === "playdate" ? "Playdate" : "Rawat Bareng";
+          fire("petEvent", { type: "notice", text: `Ruang ${label} ${code} aktif! Bagikan kode ke teman.` });
+          resolve({ code, roomType });
         });
 
         p.on("connection", (conn) => {
@@ -228,13 +303,44 @@
               const guest = { slot, name: cleanName(msg.name, `Teman ${slot}`), color: SLOT_COLORS[slot] };
               guests.set(conn, guest);
               refreshHostPeers();
-              const snap = localEngine.getSnapshot();
+              const snap = roomType === "coop" ? localEngine.getSnapshot() : null;
               try {
-                conn.send({ t: "welcome", me: guest, code: roomCode, peers: peerList, snap, chat: chatHistory });
+                conn.send({
+                  t: "welcome",
+                  roomType,
+                  me: guest,
+                  code: roomCode,
+                  peers: peerList,
+                  snap,
+                  chat: chatHistory,
+                  pdPets: roomType === "playdate" ? Array.from(playdateMap.values()) : [],
+                  pdTheme: playdateTheme,
+                });
               } catch {}
               const joinNotice = `👋 ${guest.name} bergabung ke kamar!`;
               fire("petEvent", { type: "notice", text: joinNotice });
               broadcast({ t: "ev", name: "petEvent", payload: { type: "notice", text: joinNotice } });
+            } else if (msg.t === "pdPresence" && roomType === "playdate" && msg.presence) {
+              const guest = guests.get(conn);
+              if (!guest) return;
+              playdateMap.set(guest.slot, { ...msg.presence, slot: guest.slot, ownerName: guest.name, ownerColor: guest.color });
+              broadcastPlaydate();
+            } else if (msg.t === "pdPetFriend" && roomType === "playdate") {
+              const guest = guests.get(conn);
+              if (!guest) return;
+              const target = Number(msg.targetSlot);
+              if (target === 1) {
+                localEngine.emit("petStroke", {}, guest);
+              } else {
+                for (const [c, g] of guests.entries()) {
+                  if (g.slot === target && c.open) {
+                    try { c.send({ t: "pdPettedBy", by: guest }); } catch {}
+                  }
+                }
+              }
+            } else if (msg.t === "pdPing" && roomType === "playdate" && msg.payload) {
+              fire("coopPing", msg.payload);
+              broadcast({ t: "ev", name: "coopPing", payload: msg.payload });
             } else if (msg.t === "chat") {
               const guest = guests.get(conn);
               if (!guest) return;
@@ -243,8 +349,13 @@
               const guest = guests.get(conn);
               if (!guest) return;
               guest.name = cleanName(msg.name, guest.name);
+              if (roomType === "playdate" && playdateMap.has(guest.slot)) {
+                playdateMap.get(guest.slot).ownerName = guest.name;
+                broadcastPlaydate();
+              }
               refreshHostPeers();
             } else if (msg.t === "act") {
+              if (roomType !== "coop") return;
               const guest = guests.get(conn);
               if (!guest || !GUEST_ALLOWED.has(msg.event)) return;
               localEngine.emit(msg.event, msg.payload, guest);
@@ -256,6 +367,10 @@
             if (!guest) return;
             guests.delete(conn);
             localEngine.clearActor(guest.slot);
+            if (roomType === "playdate") {
+              playdateMap.delete(guest.slot);
+              broadcastPlaydate();
+            }
             refreshHostPeers();
             const bye = `${guest.name} keluar dari ruang.`;
             fire("petEvent", { type: "notice", text: bye });
@@ -329,22 +444,33 @@
               settled = true;
               clearTimeout(timer);
               mode = "guest";
+              roomType = msg.roomType === "playdate" ? "playdate" : "coop";
               roomCode = msg.code || code;
               myInfo = msg.me;
               peerList = msg.peers || [];
               chatHistory = Array.isArray(msg.chat) ? msg.chat.slice(-40) : [];
               emitRoomStatus({ message: `Tersambung ke ruang ${roomCode}!` });
               fire("chatHistory", chatHistory);
-              if (msg.snap) {
-                fire("shopCatalog", msg.snap.catalog);
-                fire("petState", msg.snap.petState);
-                fire("mgState", msg.snap.mgState);
+              if (roomType === "playdate") {
+                sendMyPresence();
+                if (Array.isArray(msg.pdPets)) fire("playdateUpdate", { pets: msg.pdPets, theme: msg.pdTheme || "sunny" });
+                fire("petEvent", { type: "notice", text: `🎉 Bergabung ke Playdate ${roomCode}! Hewanmu ikut masuk kamar!` });
+              } else {
+                if (msg.snap) {
+                  fire("shopCatalog", msg.snap.catalog);
+                  fire("petState", msg.snap.petState);
+                  fire("mgState", msg.snap.mgState);
+                }
+                fire("petEvent", { type: "notice", text: `Berhasil bergabung ke ruang ${roomCode}!` });
               }
-              fire("petEvent", { type: "notice", text: `Berhasil bergabung ke ruang ${roomCode}!` });
-              resolve({ code: roomCode, me: myInfo });
+              resolve({ code: roomCode, me: myInfo, roomType });
             } else if (msg.t === "peers") {
               peerList = msg.peers || [];
               emitRoomStatus();
+            } else if (msg.t === "pdPets" && roomType === "playdate") {
+              fire("playdateUpdate", { pets: msg.pets || [], theme: msg.theme || "sunny" });
+            } else if (msg.t === "pdPettedBy" && roomType === "playdate" && msg.by) {
+              localEngine.emit("petStroke", {}, msg.by);
             } else if (msg.t === "chat" && msg.entry) {
               chatHistory = [...chatHistory, msg.entry].slice(-40);
               fire("chatMessage", msg.entry);
@@ -450,7 +576,7 @@
         listeners.get(event).push(fn);
       },
       emit(event, payload) {
-        if (mode === "guest") {
+        if (mode === "guest" && roomType === "coop") {
           if (!GUEST_ALLOWED.has(event)) {
             fire("petEvent", { type: "notice", text: "Pengaturan ini hanya bisa diubah oleh pemilik ruang." });
             return;
@@ -458,16 +584,31 @@
           if (hostConn && hostConn.open) hostConn.send({ t: "act", event, payload });
           return;
         }
-        localEngine.emit(event, payload, mode === "host" ? myInfo : null);
+        localEngine.emit(event, payload, mode !== "solo" ? myInfo : null);
       },
       hostRoom,
       joinRoom,
       leaveRoom,
       transferHost,
+      petFriend(targetSlot) {
+        if (roomType !== "playdate" || mode === "solo") return;
+        const t = Number(targetSlot);
+        if (!t || t === myInfo.slot) return;
+        if (mode === "host") {
+          for (const [c, g] of guests.entries()) {
+            if (g.slot === t && c.open) {
+              try { c.send({ t: "pdPettedBy", by: myInfo }); } catch {}
+            }
+          }
+        } else if (hostConn && hostConn.open) {
+          try { hostConn.send({ t: "pdPetFriend", targetSlot: t }); } catch {}
+        }
+      },
       renameMe(rawName) {
         const next = cleanName(rawName, myInfo.name);
         myInfo = { ...myInfo, name: next };
         if (mode === "host") {
+          if (roomType === "playdate") sendMyPresence();
           refreshHostPeers();
         } else if (mode === "guest" && hostConn && hostConn.open) {
           hostConn.send({ t: "rename", name: next });
@@ -489,7 +630,7 @@
         }
         return false;
       },
-      getRoomInfo: () => ({ mode, code: roomCode, me: myInfo, peers: peerList }),
+      getRoomInfo: () => ({ mode, roomType, code: roomCode, me: myInfo, peers: peerList }),
       exportSave: () => localEngine.exportSave(),
       importSave: (txt) => localEngine.importSave(txt),
       destroy: () => { cleanupPeer(); localEngine.destroy(); },

@@ -83,10 +83,15 @@
     return { feedTwo: false, giggleOnce: false, playMinigame: false };
   }
 
-  function createInitialPet(name = "Chippy") {
+  const VALID_SPECIES = new Set(["bunny", "cat", "dog", "bear", "dino"]);
+  const cleanSpecies = (s) => (VALID_SPECIES.has(s) ? s : "bunny");
+
+  function createInitialPet(name = "Chippy", species = "bunny", needsSpeciesPick = true) {
     return {
       petId: "chippy-1",
       name,
+      species: cleanSpecies(species),
+      needsSpeciesPick: Boolean(needsSpeciesPick),
       stage: "egg",
       evolutionPath: null,
       eggProgress: 0,
@@ -131,6 +136,8 @@
     return {
       ...init,
       ...parsed,
+      species: cleanSpecies(parsed.species),
+      needsSpeciesPick: Boolean(parsed.needsSpeciesPick),
       coins: Number(parsed.coins) || 0,
       highScores: { ...init.highScores, ...(parsed.highScores || {}) },
       stats: { ...init.stats, ...parsed.stats },
@@ -248,6 +255,8 @@
       return {
         petId: pet.petId,
         name: pet.name,
+        species: cleanSpecies(pet.species),
+        needsSpeciesPick: Boolean(pet.needsSpeciesPick),
         stage: pet.stage,
         evolutionPath: pet.evolutionPath,
         eggProgress: Math.round(pet.eggProgress),
@@ -972,16 +981,28 @@
         savePet();
         emitState();
       },
+      setSpecies({ species, name } = {}) {
+        if (!VALID_SPECIES.has(species)) return;
+        pet.species = species;
+        pet.needsSpeciesPick = false;
+        const clean = String(name || "").trim().slice(0, 14);
+        if (clean) pet.name = clean;
+        pushLog(`🐾 Jenis peliharaan dipilih: ${species} (${pet.name}).`);
+        savePet();
+        emitState();
+      },
       resetMissions() {
         pet.solo.missions = createSoloMissions();
         pushLog("Misi hari ini diulang!");
         savePet();
         emitState();
       },
-      resetPet() {
+      resetPet({ species, name } = {}) {
         if (mg.active) stopMinigame(true);
         const prev = pet;
-        pet = createInitialPet(prev.name);
+        const chosenSpecies = VALID_SPECIES.has(species) ? species : prev.species;
+        const chosenName = String(name || "").trim().slice(0, 14) || prev.name;
+        pet = createInitialPet(chosenName, chosenSpecies, !VALID_SPECIES.has(species));
         pet.coins = prev.coins;
         pet.highScores = prev.highScores;
         pet.speedMode = prev.speedMode;
